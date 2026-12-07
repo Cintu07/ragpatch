@@ -337,7 +337,7 @@
     <div>
       <div class="notice">
         <span class="tag">CAUTION</span>
-        <p>Keep MAX ROWS at the automatic cap. At 40 rows and batch 20 the pass spilled past 8 GB and took 13.2 s, against 4.8 s for the reference.</p>
+        <p>Keep MAX ROWS at the automatic cap. Above it the backward pass outgrows the card, pages into shared memory and runs slower than the reference loop.</p>
       </div>
       <div class="card">
         <div class="bar"><span>BENCHMARK CELL</span><span>OPR</span></div>
