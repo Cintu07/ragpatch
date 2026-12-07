@@ -1,233 +1,138 @@
-results
+# results
 
-machine. rtx 5060 laptop gpu with 8 gb of vram. python 3.12. torch
-2.11.0 with cuda 12.8. transformerlens 3.9.0 because the 4.x line
-removed the hooked transformer class that mib and eap ig import.
+## setup
 
-method. each config runs in a fresh process through
-scripts/run_bench_cell.py. one warmup pass over the cell, then one
-timed pass. the primary cell ran three repeats per config and the
-table below shows medians with every round kept in the json. other
-cells are single timed runs. parity gets computed from the saved
-score tensors. the json files under results/bench_work hold the per
-config records and results/benchmark_*.json holds the joined cell
-tables.
+rtx 5060 laptop gpu with 8 gb of vram, python 3.12, torch 2.11.0 with
+cuda 12.8, transformerlens 3.9.0. the 4.x line of transformerlens
+removed the hooked transformer class that the mib and eap ig code
+import, so the pin matters.
 
-primary cell
+every config runs in its own process through `scripts/run_bench_cell.py`,
+with one warmup pass before the timed pass. a single long process
+drifted with allocator state between configs, which is why each one
+gets a fresh start. parity comes from the saved score tensors. the
+joined tables are in `results/benchmark_*.json`.
 
-gpt2 small, ioi, 100 train examples, batch size 5, five ig steps.
-folding used the auto global row cap, which picked twenty five rows
-from the longest prompt in the set. times are medians of three fresh
-process repeats per config, except the sequential folded row, which
-is the earlier single run at a forty row cap.
+## primary cell
+
+gpt2 small on mib ioi, 100 train examples, batch size 5, five ig
+steps. the engine picked a 25 row cap from the card size and the
+longest prompt. times are medians of three repeats. each round sits
+in the json.
 
 | config | wall time | peak vram | speedup |
 | --- | --- | --- | --- |
 | reference | 16.368 s | 2.32 gb | 1.00 |
-| reference with grouping only | 14.707 s | 2.32 gb | 1.11 |
+| reference, grouped batches | 14.707 s | 2.32 gb | 1.11 |
 | folded, grouped batches | 12.380 s | 6.79 gb | 1.32 |
-| folded, sequential batches | 107.450 s | 6.80 gb | 0.23 |
 
-the grouping only row is the ablation that matters. grouping on the
-reference alone buys 1.11 times. folding on top of grouping buys
-another 1.19 times. the first single run headline of 2.16 times came
-from a slow reference sample at 24.951 seconds. the median reference
-time across repeats is 16.368 seconds, so the measured total speedup on
-this cell is 1.32 times. round times for every config sit in the cell
-json as spread.
+grouping by length buys 1.11 times on the reference alone. folding the
+ig steps into the batch buys another 1.19 times on top. the rounds
+spread wide on this laptop. one reference round took 48.6 s and one
+folded round took 28.8 s, so a single run is not enough to quote.
 
-parity for both folded configs against the reference scores. cosine
-similarity 1.000002. largest absolute difference 2.4e-07. overlap of
-the top one percent edges by absolute score is 1.000. the scores agree
-to float noise. the speedup is scheduling only.
+folded scores differ from the reference by at most 2.4e-07, with cosine
+similarity 1.000002 and full overlap of the top one percent of edges.
 
-token accounting for the same cell. true tokens total 1735. sequential
-batches pad that to 1980 tokens. grouped batches pad it to 1755.
-grouping removes most padding waste. padding alone still does not
-explain the grouped folded time. shape stability matters on this card
-because grouped batches repeat similar shapes in descending order and
-the caching allocator reuses blocks cleanly near the memory limit.
-sequential batches jump between shapes with peak allocation close to
-vram and the allocator spends its time splitting and retrying blocks.
-folded sequential with a twenty row cap measured 46.943 s on the same
-cell, still slower than the reference and still far behind grouped.
+grouping cuts padding from 1980 tokens to 1755 on 1735 true tokens.
+that saving is small. on this card grouping also helps because batches
+come in descending length, so the caching allocator keeps reusing the
+same blocks near the memory limit.
 
-other cells
+## other cells
 
-same settings. batch size five, five ig steps, 100 train examples,
-fresh process per config. those cells are single timed runs. row caps
-differ per cell because backward memory differs. gpt2 ioi median runs
-used the auto global cap at twenty five rows. qwen2.5 ioi and gpt2
-mcqa ran at ten rows. the engine now picks one global cap from card
-size, model shape, and the longest prompt in the set. picking a
-different cap per batch measured five fold slower on gpt2 ioi because
-allocation shapes kept changing near the memory limit. a qwen grouped
-run on the auto cap measured 28.699 s at 5.80 gb peak, against 28.629
-s for the explicit ten row run.
+same settings, one timed run each. qwen2.5 ioi and gpt2 mcqa ran with
+a 10 row cap. qwen2.5 mcqa used the automatic cap.
 
-qwen2.5 0.5b on ioi, ten row cap
+| model | task | reference | folded, grouped | speedup | peak vram, folded |
+| --- | --- | --- | --- | --- | --- |
+| qwen2.5 0.5b | ioi | 34.273 s | 28.629 s | 1.20 | 5.80 gb |
+| gpt2 small | mcqa | 25.307 s | 21.564 s | 1.17 | 4.74 gb |
+| qwen2.5 0.5b | mcqa | 52.924 s | 48.355 s | 1.09 | 5.34 gb |
 
-| config | wall time | peak vram | speedup |
-| --- | --- | --- | --- |
-| reference | 34.273 s | 4.61 gb | 1.00 |
-| folded, sequential batches | 48.070 s | 5.82 gb | 0.71 |
-| folded, grouped batches | 28.629 s | 5.80 gb | 1.20 |
+gpt2 mcqa matches in fp32 to within 6e-08. qwen runs in bf16, where
+parity sits at rounding scale. cosine similarity is 0.99994, top one
+percent overlap is 0.985, and the worst edge is off by 0.03125, one
+bf16 step at the largest score magnitudes. treat the qwen circuits as the same up to reduction
+order.
 
-gpt2 small on mcqa, ten row cap
+folding without grouping is slower than the reference on both qwen
+cells, 48.070 s on ioi and 76.996 s on mcqa. the mixed shapes fight
+the allocator once peak memory gets close to the card.
 
-| config | wall time | peak vram | speedup |
-| --- | --- | --- | --- |
-| reference | 25.307 s | 2.92 gb | 1.00 |
-| folded, sequential batches | 22.631 s | 4.74 gb | 1.12 |
-| folded, grouped batches | 21.564 s | 4.74 gb | 1.17 |
+the mib leaderboard accepts mcqa on qwen2.5, gemma2 and llama3 only,
+so gpt2 mcqa is measured here but is not part of the submission.
 
-qwen2.5 on mcqa, auto row cap
+## where folding loses
 
-| config | wall time | peak vram | speedup |
-| --- | --- | --- | --- |
-| reference | 52.924 s | 5.22 gb | 1.00 |
-| folded, sequential batches | 76.996 s | 5.34 gb | 0.69 |
-| folded, grouped batches | 48.355 s | 5.34 gb | 1.09 |
+folding holds the activations for every step in one backward pass, so
+peak memory rises up to 2.9 times. when the rows outgrow the card,
+windows pages into shared memory and the folded engine falls far
+behind the reference. an early run at batch 20 with a 40 row cap
+measured 13.2 s against 4.8 s for the reference on 20 pairs. that
+run's file was overwritten later, so the number is not in this repo.
+the automatic row cap exists to keep runs out of that regime. one cap
+covers the whole run on purpose. a cap that changed per batch measured
+about five times slower, because the allocation shapes kept changing.
 
-this cell exists for a validity reason. the mib leaderboard validator
-only accepts mcqa on qwen2.5, gemma2, or llama3. mcqa on gpt2 is not
-a valid pair, so the gpt2 mcqa circuit above cannot count toward an
-entry on its own. the upload script filters to the valid pairs. those
-are ioi on gpt2, ioi on qwen2.5, and mcqa on qwen2.5.
+## relevance patching
 
-parity on gpt2 cells is exact in fp32. largest absolute difference
-under 6e-08 on mcqa and 2.4e-07 on ioi. cosine similarity is 1.0 to
-six decimal places and top one percent edge overlap is 1.000 on both
-folded configs. qwen runs in bf16, so parity sits at bf16 rounding
-scale. cosine similarity 0.99994, top one percent overlap 0.985, and
-the largest absolute difference is 0.03125 which is one bf16 step at
-the largest score magnitudes. relative l2 error is 0.019 on both
-folded qwen configs. treat qwen scores as the same circuits up to
-bf16 reduction order, not as bit exact.
+`src/ragpatch/relp.py` swaps plain gradients for lrp propagation
+rules, after the relp paper (arxiv 2508.21258). layernorm scales are
+held constant and gelu uses the identity rule. the paper also holds
+attention patterns constant. that rule stays off here because it
+broke the mlp correlation on gpt2 ioi. that choice was made on the
+same validation set reported below, so these numbers are not held out.
 
-token accounting on the other cells matches the ioi pattern. qwen
-ioi pads 1965 tokens sequential against 1740 grouped on 1718 true
-tokens. gpt2 mcqa pads 3500 sequential against 3330 grouped on 3322
-true tokens. grouping removes most padding in both cases and buys
-little wall time on mcqa because prompts there are long and fairly
-uniform.
+`scripts/bench_relp.py` checks each method against exact activation
+patching, one node at a time, for the 12 mlp outputs and 12 attention
+outputs of gpt2. the exact target patches corrupt activations into
+the clean run, because both estimators take their gradient at the
+clean run. with only 12 nodes one large node can carry pearson by
+itself, so the table also gives spearman and pearson with the largest
+node removed.
 
-relevance patching attempt
+gpt2 ioi, 100 examples.
 
-src/ragpatch/relp.py implements the detach tricks from the relp paper
-with one change found by ablation. layernorm scales detach through
-hook_scale. gelu uses the identity rule through a wrapped activation.
-attention pattern detach stays off by default because it destroyed
-the mlp correlation in our validation. with pattern detach on, mlp
-correlation came out at negative 0.626. without it, mlp correlation
-lands at positive 0.974. the qk path carries the signal that later
-heads read from early mlp outputs, and detaching patterns cuts it.
-
-validation used exact patching as ground truth on gpt2 ioi with 100
-examples at batch size 20. exact effects patch clean acts into a
-corrupted run one node at a time. scores use the metric gradient, so
-a perfect tracker correlates at positive one. scripts/bench_relp.py
-holds the protocol and results/relp_validation_gpt2_ioi.json holds
-the vectors. residual stream outputs stay out of the table because
-patching the whole stream at any layer recovers the full metric at
-every layer, which makes exact scores constant.
-
-| class | attribution patching | relevance patching |
-| --- | --- | --- |
-| mlp outputs, 12 nodes | -0.024 | 0.974 |
-| attention outputs, 12 nodes | 0.970 | 0.921 |
-
-correction to the table above. two things in that protocol were off.
-the exact target patched clean activations into the corrupted run,
-which measures recovery. both estimators take their gradient at the
-clean run, and the first order term there approximates the opposite
-direction, the loss from patching corrupt activations into the clean
-run. bench_relp.py now computes both targets and scores against the
-noising one. the second problem is sample size. with twelve nodes,
-one large node can carry pearson by itself, and mlp0 does exactly
-that. its exact effect is 4.33 while the other eleven layers sit
-between minus 0.12 and 0.24. the validation json now stores spearman
-and pearson with the largest node dropped next to plain pearson.
-
-gpt2 ioi against the noising target.
-
-| class | method | pearson | spearman | pearson without top node |
+| outputs | method | pearson | spearman | pearson without top node |
 | --- | --- | --- | --- | --- |
-| mlp outputs | attribution | 0.160 | 0.713 | 0.960 |
-| mlp outputs | relevance | 0.997 | 0.881 | 0.949 |
-| attention outputs | attribution | 0.951 | 0.923 | 0.945 |
-| attention outputs | relevance | 0.904 | 0.881 | 0.872 |
+| mlp | attribution patching | 0.160 | 0.713 | 0.960 |
+| mlp | relevance patching | 0.997 | 0.881 | 0.949 |
+| attention | attribution patching | 0.951 | 0.923 | 0.945 |
+| attention | relevance patching | 0.904 | 0.881 | 0.872 |
 
-so the finding is narrower than the first table suggests. relevance
-patching gets mlp0 right, where plain gradients give it a small
-negative score. that one node is the largest effect in the model on
-this task. with mlp0 removed the two methods are level on mlp
-outputs, and attribution patching is a little better on attention
-outputs. the pattern detach default was also chosen on this same
-validation set, so the gpt2 ioi numbers are not held out.
-results/diagrams/relp_layers_gpt2_ioi_*.png draws the per layer
-scores against exact patching.
+the largest mlp node is mlp0, with an exact effect of 4.33 against at
+most 0.24 for any other layer. plain gradients give it a small negative
+score and relevance patching gets it right. that is the whole mlp
+difference. with mlp0 removed the two methods are level, and plain
+attribution patching is slightly better on attention outputs.
 
-qwen2.5 on ioi moves the same way as gpt2. mlp correlation goes from
-0.306 for attribution patching to 0.764 for relevance patching.
-attention goes from 0.894 to 0.932. gpt2 on mcqa is mixed. attention
-improves from 0.916 to 0.941 while mlp goes from negative 0.252 to
-negative 0.479, so the variant loses on that cell under this
-protocol.
+gpt2 mcqa, 100 examples, same protocol.
 
-edge timing at batch size 20 on gpt2 ioi. relevance patching
-took 3.975 seconds at 4.91 gb peak. the grouped reference took
-16.927 seconds at 5.71 gb peak. that is 4.26 times from one backward
-pass instead of five step passes, plus hooks firing once per batch
-instead of five times. both numbers are single timed runs in fresh
-processes after one warmup. at batch size 5 relevance patching took
-15.590 seconds against a 12.380 second folded grouped median, so the
-win needs the larger batch where launch overhead stops dominating.
-edge scores from relevance patching sit at cosine 0.900 against the
-eap ig reference scores with top one percent overlap 0.734. that gap
-is expected because the estimator itself changes.
+| outputs | method | pearson | spearman | pearson without top node |
+| --- | --- | --- | --- | --- |
+| mlp | attribution patching | -0.077 | 0.720 | 0.948 |
+| mlp | relevance patching | -0.400 | 0.378 | 0.735 |
+| attention | attribution patching | 0.992 | 0.874 | 0.986 |
+| attention | relevance patching | 0.938 | 0.483 | 0.892 |
 
-qwen2.5 ioi at batch size 20 took 23.360 seconds for relevance
-patching at 6.83 gb peak. the grouped reference took 624.706 seconds
-at 8.49 gb peak on the same cell. that reference run collapsed near
-the memory limit, with later batches taking over a hundred seconds
-each, so the ratio mostly describes the operating point more than
-the algorithm. relevance patching stayed inside the card at the same
-batch size because one backward pass at rows twenty needs far less
-activation memory than five step passes with hook state alive. edge
-scores against the grouped reference land at cosine 0.776 on qwen,
-lower than gpt2 at 0.900, which fits bf16 accumulation order
-sensitivity across different batch groupings.
+on mcqa relevance patching is worse on every column. both methods
+miss mlp0 here, and relevance patching also orders the remaining
+layers worse. so the mlp0 fix from ioi does not carry over to a
+second task on the same model.
 
-where folding loses
 
-at batch size 20 with five ig steps the folded rows hit one hundred
-and backward activations spill past vram. one run at twenty examples
-measured the reference at 4.785 s and folded grouped at 13.229 s. the
-chunk planner exists for this case. it caps rows so the engine falls
-back toward the reference loop instead of paging shared memory. a
-bigger card can raise the cap. this card cannot.
+at batch size 20 on gpt2 ioi, relevance patching took 3.975 s with a
+4.91 gb peak and the grouped reference took 16.927 s with 5.71 gb. this
+compares two estimators, so it is not a speedup of eap ig. their edge
+scores agree at cosine 0.900. on qwen2.5 ioi relevance patching took
+23.360 s while the grouped reference took 624.706 s at 8.49 gb, at the
+card limit, so that ratio says more about memory than about the method.
 
-two bugs came out of the first parity runs and both are fixed in the
-engine. averaging the metric over folded rows weighted ig steps by
-chunk size, so the last chunk counted double. the engine now sums
-per row scores and divides by the batch size alone, which matches the
-reference loop scale per step. the second was a default row cap of
-steps times batch size, which put a hundred rows into backward on an
-8 gb card. the cap now comes from the auto rule over the longest
-prompt in the set, applied once for the whole run.
+## limits
 
-what to take from this
-
-the reference loop is launch bound at small batch sizes. five ig steps
-at batch five means dozens of tiny passes. folding removes most of
-those launches and grouped batches keep the allocator calm at high
-memory pressure. peak vram roughly triples. on cards with more room
-the row cap can go up and the folded path should pull further ahead.
-on this card the supported claim is much smaller than the first single
-run suggested. medians give 1.32 times on the primary cell and
-grouping alone accounts for 1.11 times of that. folding on top
-accounts for the rest. the other cells give 1.20, 1.17, and 1.09
-times at lower row caps, which is the same trade with the memory
-volume turned up. exact parity still holds on the gpt2 cells, with
-the memory cost printed next to every speedup.
+all of this is one laptop gpu. a card with more memory changes both
+the row cap and how badly the reference suffers near the limit. the
+speed claims are about scheduling. circuit quality equals eap ig by
+construction. the relevance results cover two small models, 12 or 24
+nodes per class, and one choice tuned on the reported cell.

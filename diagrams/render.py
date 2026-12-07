@@ -317,25 +317,40 @@ def relp_layers(theme: style.Theme, model: str = "gpt2", task: str = "ioi") -> N
         ax.set_xlabel("layer")
     axes[0].set_ylabel("score over its largest value")
     mlp = classes["mlp_out"]
-    first = norm(mlp["atp_scores"])[0]
-    axes[0].annotate(
-        "mlp0. plain gradients miss the\nlargest effect in the model",
-        xy=(0, first),
-        xytext=(2.2, -0.62),
-        fontsize=9.5,
-        color=theme.ink,
-        arrowprops={"arrowstyle": "-|>", "color": theme.muted, "lw": 1},
+    r = mlp["robust"]
+    # the headline follows the numbers. relevance patching wins this cell
+    # only when its mlp pearson clears plain gradients by a wide margin,
+    # and loses it when it trails on every metric of both classes.
+    relp_wins = r["relp"]["pearson_noising"] - r["atp"]["pearson_noising"] > 0.3
+    relp_loses = all(
+        classes[c]["robust"]["relp"][m] < classes[c]["robust"]["atp"][m]
+        for c in ("mlp_out", "attn_out")
+        for m in classes[c]["robust"]["atp"]
     )
+    if relp_wins:
+        title = "relevance patching fixes the node attribution patching gets wrong"
+        top = int(mlp["top_node"].split(".")[1])
+        axes[0].annotate(
+            f"mlp{top}. plain gradients miss the\nlargest effect in the model",
+            xy=(top, norm(mlp["atp_scores"])[top]),
+            xytext=(top + 2.2, -0.62),
+            fontsize=9.5,
+            color=theme.ink,
+            arrowprops={"arrowstyle": "-|>", "color": theme.muted, "lw": 1},
+        )
+    elif relp_loses:
+        title = "relevance patching trails plain gradients on this task"
+    else:
+        title = "relevance patching against plain gradients, layer by layer"
     leg = axes[1].legend(frameon=False, loc="lower left", fontsize=10)
     for text in leg.get_texts():
         text.set_color(theme.ink)
-    r = mlp["robust"]
     style.frame(
         fig,
-        "relevance patching fixes the node attribution patching gets wrong",
-        f"{model} {task}, 100 examples. with mlp0 removed both methods track exact "
-        f"patching closely: {r['atp']['pearson_noising_without_top']:.2f} and "
-        f"{r['relp']['pearson_noising_without_top']:.2f}",
+        title,
+        f"{model} {task}, 100 examples. mlp pearson with the largest node removed: "
+        f"attribution {r['atp']['pearson_noising_without_top']:.2f}, "
+        f"relevance {r['relp']['pearson_noising_without_top']:.2f}",
         f"source  results/relp_validation_{model}_{task}.json    "
         "exact target patches corrupt activations "
         "into the clean run, matching where both estimators take their gradient",
@@ -428,6 +443,7 @@ def main() -> None:
         cells(theme)
         memory(theme)
         relp_layers(theme, "gpt2", "ioi")
+        relp_layers(theme, "gpt2", "mcqa")
         relp_layers(theme, "qwen2.5", "ioi")
         relp_speed(theme)
 
