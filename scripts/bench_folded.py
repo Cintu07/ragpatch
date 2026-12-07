@@ -30,6 +30,7 @@ import torch
 
 from ragpatch.batching import batch_stats, length_grouped_batches, sequential_batches
 from ragpatch.bench import BenchResult, measure, save_results
+from ragpatch.deferred import LAYOUTS, attribute_eap_ig_deferred
 from ragpatch.mib_engine import (
     attribute_eap_ig_folded,
     attribute_relp,
@@ -37,7 +38,14 @@ from ragpatch.mib_engine import (
     pair_token_lengths,
 )
 
-CONFIGS = ("reference", "reference_grouped", "relp", "folded_sequential", "folded_grouped")
+CONFIGS = (
+    "reference",
+    "reference_grouped",
+    "relp",
+    "folded_sequential",
+    "folded_grouped",
+    "deferred",
+)
 
 
 def parity_metrics(reference: torch.Tensor, candidate: torch.Tensor) -> dict:
@@ -172,6 +180,28 @@ def make_runner(name, model, graph, dataset, metric, examples, args):
 
         return run_relp
 
+    if name == "deferred":
+
+        def run_deferred():
+            stats = attribute_eap_ig_deferred(
+                model,
+                graph,
+                examples,
+                metric,
+                steps=args.ig_steps,
+                batch_size=args.batch_size,
+                examples_per_pass=args.per_pass or None,
+                # --max-rows is the folded engine's cap. the deferred
+                # engine sizes its passes from free memory instead.
+                max_rows=None,
+                layout=args.layout,
+                freeze_weights=not args.no_freeze,
+                trim_logits=not args.full_logits,
+            )
+            return graph.scores.clone(), stats
+
+        return run_deferred
+
     grouped = name == "folded_grouped"
 
     def run_folded():
@@ -214,6 +244,15 @@ def main() -> None:
     p.add_argument("--ig-steps", type=int, default=5)
     p.add_argument("--warmup", type=int, default=1)
     p.add_argument("--max-rows", type=int, default=None)
+    p.add_argument(
+        "--per-pass",
+        type=int,
+        default=0,
+        help="examples per pass for deferred. 0 sizes passes from free memory",
+    )
+    p.add_argument("--layout", choices=LAYOUTS, default="lean", help="deferred only")
+    p.add_argument("--no-freeze", action="store_true", help="deferred only, keep weight grads")
+    p.add_argument("--full-logits", action="store_true", help="deferred only, logits everywhere")
     p.add_argument("--only", choices=CONFIGS, default=None)
     p.add_argument("--config-out", default=None)
     p.add_argument("--scores-out", default=None)

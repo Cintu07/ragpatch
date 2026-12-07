@@ -1,0 +1,180 @@
+{
+  "hardware": {
+    "python": "3.12.10",
+    "platform": "Windows-11-10.0.26300-SP0",
+    "torch": "2.11.0+cu128",
+    "cuda_available": true,
+    "cuda": "12.8",
+    "device_name": "NVIDIA GeForce RTX 5060 Laptop GPU",
+    "device_total_vram_bytes": 8546484224,
+    "compute_capability": "12.0"
+  },
+  "results": [
+    {
+      "name": "reference",
+      "wall_s": 51.60755950002931,
+      "device": "cuda",
+      "peak_vram_bytes": 2917426176,
+      "extra": {}
+    },
+    {
+      "name": "folded_grouped",
+      "wall_s": 33.734986800001934,
+      "device": "cuda",
+      "peak_vram_bytes": 4735475712,
+      "extra": {}
+    },
+    {
+      "name": "deferred",
+      "wall_s": 5.792323000030592,
+      "device": "cuda",
+      "peak_vram_bytes": 4675582976,
+      "extra": {}
+    }
+  ],
+  "extra": {
+    "model": "gpt2",
+    "task": "mcqa",
+    "split": "train",
+    "num_examples": 100,
+    "batch_size": 5,
+    "ig_steps": 5,
+    "max_rows": 10,
+    "repeats": 3,
+    "configs": {
+      "reference": {
+        "wall_s": 51.60755950002931,
+        "peak_vram_bytes": 2917426176,
+        "round_walls_s": [
+          52.03438950004056,
+          51.60755950002931,
+          50.54760489985347
+        ],
+        "round_peak_vram_bytes": [
+          2917426176,
+          2917426176,
+          2917426176
+        ],
+        "batch_stats": {
+          "n_examples": 100,
+          "n_batches": 20,
+          "ragged_tokens": 3322,
+          "padded_tokens": 3500,
+          "padding_waste_fraction": 0.05085714285714282,
+          "grouped": false,
+          "steps": 5,
+          "batch_size": 5,
+          "max_rows": 10
+        }
+      },
+      "folded_grouped": {
+        "wall_s": 33.734986800001934,
+        "peak_vram_bytes": 4735475712,
+        "round_walls_s": [
+          33.552963899914175,
+          33.734986800001934,
+          33.965231999987736
+        ],
+        "round_peak_vram_bytes": [
+          4735475712,
+          4735475712,
+          4735475712
+        ],
+        "batch_stats": {
+          "n_examples": 100,
+          "n_batches": 20,
+          "ragged_tokens": 3322,
+          "padded_tokens": 3330,
+          "padding_waste_fraction": 0.002402402402402415,
+          "grouped": true,
+          "steps": 5,
+          "batch_size": 5,
+          "max_rows": 10,
+          "caps_used": [
+            10,
+            10,
+            10,
+            10,
+            10,
+            10,
+            10,
+            10,
+            10,
+            10,
+            10,
+            10,
+            10,
+            10,
+            10,
+            10,
+            10,
+            10,
+            10,
+            10
+          ]
+        },
+        "speedup_vs_reference": 1.529793380563183,
+        "parity_vs_reference": {
+          "max_abs_err": 5.960464477539063e-08,
+          "mean_abs_err": 4.9650551031676926e-11,
+          "rel_l2_err": 5.353153190251297e-07,
+          "cosine_similarity": 1.000004529953003,
+          "top1pct_abs_overlap": 1.0,
+          "n_edges_scored": 69865
+        }
+      },
+      "deferred": {
+        "wall_s": 5.792323000030592,
+        "peak_vram_bytes": 4675582976,
+        "round_walls_s": [
+          5.76655330020003,
+          5.792323000030592,
+          5.861709099961445
+        ],
+        "round_peak_vram_bytes": [
+          4675582976,
+          4675582976,
+          4675582976
+        ],
+        "batch_stats": {
+          "n_examples": 100,
+          "n_passes": 7,
+          "ragged_tokens": 3322,
+          "padded_tokens": 3362,
+          "padding_waste_fraction": 0.011897679952409312,
+          "grouped": true,
+          "steps": 5,
+          "batch_size": 5,
+          "examples_per_pass": null,
+          "max_rows": null,
+          "layout": "lean",
+          "freeze_weights": true,
+          "trim_logits": true,
+          "probe": {
+            "examples": 4,
+            "bytes_per_token": 8660933.18918919,
+            "budget_bytes": 5230792294.400001
+          },
+          "pass_sizes": [
+            4,
+            15,
+            16,
+            17,
+            17,
+            17,
+            14
+          ]
+        },
+        "speedup_vs_reference": 8.90964808070212,
+        "parity_vs_reference": {
+          "max_abs_err": 5.960464477539063e-08,
+          "mean_abs_err": 1.1981488023948828e-10,
+          "rel_l2_err": 9.340162014406563e-07,
+          "cosine_similarity": 1.000004529953003,
+          "top1pct_abs_overlap": 1.0,
+          "n_edges_scored": 69865
+        }
+      }
+    }
+  }
+}

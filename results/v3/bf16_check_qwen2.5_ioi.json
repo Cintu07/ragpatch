@@ -1,0 +1,38 @@
+{
+  "task": "ioi",
+  "truth": "deferred engine, qwen2.5 in fp32",
+  "vs_fp32": {
+    "deferred_this_checkout": {
+      "max_abs_err": 0.036933064460754395,
+      "mean_abs_err": 1.3399170711636543e-05,
+      "rel_l2_err": 0.04232116410401443,
+      "cosine_similarity": 0.9992302656173706,
+      "top1pct_abs_overlap": 0.9361759184768035,
+      "n_edges_scored": 372913
+    },
+    "reference_benchmark_run": {
+      "max_abs_err": 0.0528411865234375,
+      "mean_abs_err": 1.3398366718320176e-05,
+      "rel_l2_err": 0.045798161901227465,
+      "cosine_similarity": 0.9991728067398071,
+      "top1pct_abs_overlap": 0.9332260659694288,
+      "n_edges_scored": 372913
+    },
+    "folded_grouped_benchmark_run": {
+      "max_abs_err": 0.0840911865234375,
+      "mean_abs_err": 1.339820482826326e-05,
+      "rel_l2_err": 0.05505705148173484,
+      "cosine_similarity": 0.9990735054016113,
+      "top1pct_abs_overlap": 0.9353714132475195,
+      "n_edges_scored": 372913
+    },
+    "deferred_benchmark_run": {
+      "max_abs_err": 0.04875528812408447,
+      "mean_abs_err": 1.334781882178504e-05,
+      "rel_l2_err": 0.044794937821619744,
+      "cosine_similarity": 0.999207615852356,
+      "top1pct_abs_overlap": 0.9369804237060875,
+      "n_edges_scored": 372913
+    }
+  }
+}

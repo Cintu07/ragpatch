@@ -11,6 +11,8 @@ results/baseline.json
 results/smoke.json
 # circuit files live on huggingface under pa1nz/ragpatch-circuits
 results/bench_circuits/
+results/*/bench_circuits/
+results/*/bench_work/
 # render.py output. only the charts the readme shows are tracked.
 results/diagrams/*
 !results/diagrams/ablation_light.png

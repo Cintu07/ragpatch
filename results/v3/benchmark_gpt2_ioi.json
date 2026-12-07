@@ -1,0 +1,219 @@
+{
+  "hardware": {
+    "python": "3.12.10",
+    "platform": "Windows-11-10.0.26300-SP0",
+    "torch": "2.11.0+cu128",
+    "cuda_available": true,
+    "cuda": "12.8",
+    "device_name": "NVIDIA GeForce RTX 5060 Laptop GPU",
+    "device_total_vram_bytes": 8546484224,
+    "compute_capability": "12.0"
+  },
+  "results": [
+    {
+      "name": "reference",
+      "wall_s": 53.031573300017044,
+      "device": "cuda",
+      "peak_vram_bytes": 2322682880,
+      "extra": {}
+    },
+    {
+      "name": "reference_grouped",
+      "wall_s": 53.009148800047114,
+      "device": "cuda",
+      "peak_vram_bytes": 2323867136,
+      "extra": {}
+    },
+    {
+      "name": "folded_grouped",
+      "wall_s": 18.954085000092164,
+      "device": "cuda",
+      "peak_vram_bytes": 6787424256,
+      "extra": {}
+    },
+    {
+      "name": "deferred",
+      "wall_s": 3.7169906001072377,
+      "device": "cuda",
+      "peak_vram_bytes": 3901342720,
+      "extra": {}
+    }
+  ],
+  "extra": {
+    "model": "gpt2",
+    "task": "ioi",
+    "split": "train",
+    "num_examples": 100,
+    "batch_size": 5,
+    "ig_steps": 5,
+    "max_rows": null,
+    "repeats": 3,
+    "configs": {
+      "reference": {
+        "wall_s": 53.031573300017044,
+        "peak_vram_bytes": 2322682880,
+        "round_walls_s": [
+          53.764158699894324,
+          51.35380779998377,
+          53.031573300017044
+        ],
+        "round_peak_vram_bytes": [
+          2322682880,
+          2322682880,
+          2322682880
+        ],
+        "batch_stats": {
+          "n_examples": 100,
+          "n_batches": 20,
+          "ragged_tokens": 1735,
+          "padded_tokens": 1980,
+          "padding_waste_fraction": 0.1237373737373737,
+          "grouped": false,
+          "steps": 5,
+          "batch_size": 5,
+          "max_rows": null
+        }
+      },
+      "reference_grouped": {
+        "wall_s": 53.009148800047114,
+        "peak_vram_bytes": 2323867136,
+        "round_walls_s": [
+          54.11900810012594,
+          53.009148800047114,
+          52.285205899970606
+        ],
+        "round_peak_vram_bytes": [
+          2323867136,
+          2323867136,
+          2323867136
+        ],
+        "batch_stats": {
+          "n_examples": 100,
+          "n_batches": 20,
+          "ragged_tokens": 1735,
+          "padded_tokens": 1755,
+          "padding_waste_fraction": 0.01139601139601143,
+          "grouped": true,
+          "steps": 5,
+          "batch_size": 5,
+          "max_rows": null
+        },
+        "speedup_vs_reference": 1.000423030749928,
+        "parity_vs_reference": {
+          "max_abs_err": 2.384185791015625e-07,
+          "mean_abs_err": 1.6443697792301037e-10,
+          "rel_l2_err": 2.811254013418574e-07,
+          "cosine_similarity": 1.0000019073486328,
+          "top1pct_abs_overlap": 1.0,
+          "n_edges_scored": 69865
+        }
+      },
+      "folded_grouped": {
+        "wall_s": 18.954085000092164,
+        "peak_vram_bytes": 6787424256,
+        "round_walls_s": [
+          18.39080819999799,
+          18.954085000092164,
+          19.044557200046256
+        ],
+        "round_peak_vram_bytes": [
+          6787424256,
+          6787424256,
+          6787424256
+        ],
+        "batch_stats": {
+          "n_examples": 100,
+          "n_batches": 20,
+          "ragged_tokens": 1735,
+          "padded_tokens": 1755,
+          "padding_waste_fraction": 0.01139601139601143,
+          "grouped": true,
+          "steps": 5,
+          "batch_size": 5,
+          "max_rows": 25,
+          "caps_used": [
+            25,
+            25,
+            25,
+            25,
+            25,
+            25,
+            25,
+            25,
+            25,
+            25,
+            25,
+            25,
+            25,
+            25,
+            25,
+            25,
+            25,
+            25,
+            25,
+            25
+          ]
+        },
+        "speedup_vs_reference": 2.7978967752734665,
+        "parity_vs_reference": {
+          "max_abs_err": 2.384185791015625e-07,
+          "mean_abs_err": 1.8009660429640917e-10,
+          "rel_l2_err": 2.4473515904820287e-07,
+          "cosine_similarity": 1.0000020265579224,
+          "top1pct_abs_overlap": 1.0,
+          "n_edges_scored": 69865
+        }
+      },
+      "deferred": {
+        "wall_s": 3.7169906001072377,
+        "peak_vram_bytes": 3901342720,
+        "round_walls_s": [
+          3.7169906001072377,
+          3.9394509999547154,
+          3.7154905998613685
+        ],
+        "round_peak_vram_bytes": [
+          3901342720,
+          3901342720,
+          3901342720
+        ],
+        "batch_stats": {
+          "n_examples": 100,
+          "n_passes": 5,
+          "ragged_tokens": 1735,
+          "padded_tokens": 1832,
+          "padding_waste_fraction": 0.05294759825327511,
+          "grouped": true,
+          "steps": 5,
+          "batch_size": 5,
+          "examples_per_pass": null,
+          "max_rows": null,
+          "layout": "lean",
+          "freeze_weights": true,
+          "trim_logits": true,
+          "probe": {
+            "examples": 4,
+            "bytes_per_token": 9632405.333333334,
+            "budget_bytes": 5336494899.200001
+          },
+          "pass_sizes": [
+            4,
+            21,
+            23,
+            26,
+            26
+          ]
+        },
+        "speedup_vs_reference": 14.267341246030336,
+        "parity_vs_reference": {
+          "max_abs_err": 2.384185791015625e-07,
+          "mean_abs_err": 3.144740301497251e-10,
+          "rel_l2_err": 3.517293006845755e-07,
+          "cosine_similarity": 1.0000019073486328,
+          "top1pct_abs_overlap": 1.0,
+          "n_edges_scored": 69865
+        }
+      }
+    }
+  }
+}
