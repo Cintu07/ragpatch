@@ -18,7 +18,7 @@ graph.to_json("importances.json")
 
 ## why the reference is slow
 
-eap ig scores an edge as the activation difference of its source node times the gradient at its destination, summed over interpolation steps. on gpt2 ioi the reference runs 140 small passes, two capture passes and five interpolation passes for each batch of five, and scores edges inside 49 backward hooks in each pass. on this card the time follows the number of passes far more than their size. the passes stay small because memory runs out early. the mib setup has transformerlens copy the residual stream for every attention head, and each head's output is built through a temporary 64 times its size.
+eap ig scores an edge as the activation difference of its source node times the gradient at its destination, summed over interpolation steps. on gpt2 ioi the reference runs 140 small passes, two capture passes and five interpolation passes for each batch of five, and scores edges inside 49 backward hooks in each pass. on this card the time follows the number of passes far more than their size, so the way to go faster is fewer, bigger passes, and memory is what stops that. the mib setup has transformerlens copy the residual stream for every attention head, and each head's output is built through a temporary 64 times its size. running all five steps of just five examples in one pass already needs 6.5 gb.
 
 ## what changed
 
@@ -48,7 +48,7 @@ measured one at a time on gpt2 ioi, the first change takes the reference from 51
 
 ![reference, folded and deferred on every cell](results/diagrams/cells_light.png)
 
-timings on this laptop move with its power state. the same reference cell took 16.4 s on one evening and 53.8 s on the next, with the gpu memory clock seen dropping to 405 mhz under load. ratios measured side by side hold up, and single numbers do not, so every speedup here compares engines run in the same session. tables, rounds and parity numbers for every config are in [docs/results.md](docs/results.md).
+timings on this laptop move with its power state. the same reference cell took a median of 16.4 s on one evening and 53.0 s on the next, with the gpu memory clock seen dropping to 405 mhz under load. ratios measured side by side hold up, and single numbers do not, so every speedup here compares engines run in the same session. tables, rounds and parity numbers for every config are in [docs/results.md](docs/results.md).
 
 the same engine as a one page systems sheet, after a 1969 operations handbook. [diagrams/handbook](diagrams/handbook) builds the pdf.
 
@@ -81,7 +81,7 @@ python diagrams/render.py
 
 ### done
 
-1. the deferred engine, exact against the reference on every cell and in float64 on tiny models
+1. the deferred engine. it matches the reference to float rounding on the fp32 cells, lands closer than the reference to an fp32 run on the bf16 cells, and matches within 1e-9 in float64 on tiny models
 2. benchmarks on four model and task cells with three repeats each, plus a step by step ablation
 3. relevance patching checked against exact patching on three cells. it gets mlp0 right on both ioi cells, is worse than plain gradients on gpt2 mcqa, and is ahead on attention outputs only on qwen2.5 ioi
 4. circuits for the three valid leaderboard pairs on huggingface, submitted to the mib queue under the method name ragpatch
@@ -90,7 +90,7 @@ python diagrams/render.py
 
 1. the leaderboard result. the request and result repos are private and the entry has not shown up on the public board
 2. a bigger card. llama3 8b does not fit on this one at all and gemma2 is untested
-3. other eap variants. the engine covers EAP-IG-inputs with patching, which is what the mib baselines use
+3. other eap variants. the engine covers EAP-IG-inputs with patching, and the other methods still run on the reference code
 
 ## limits
 
