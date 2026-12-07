@@ -4,8 +4,8 @@ one palette, one type scale, one layout rule. a chart gets a title and
 a subtitle set flush left above the plot, labels sit on the data
 instead of in a legend box, and a source line names the json file the
 numbers came from. colours keep one meaning across every figure, so
-green always means the folded engine and amber always means relevance
-patching.
+purple always means the deferred engine, green the folded engine and
+amber relevance patching.
 """
 
 from __future__ import annotations
@@ -27,6 +27,7 @@ SERIES = {
     "folded_sequential": "#e5534b",
     "folded_grouped": "#3fb950",
     "relp": "#e3b341",
+    "deferred": "#a371f7",
 }
 
 LABELS = {
@@ -35,6 +36,7 @@ LABELS = {
     "folded_sequential": "folded, sequential",
     "folded_grouped": "folded, grouped",
     "relp": "relevance patching",
+    "deferred": "deferred engine",
 }
 
 

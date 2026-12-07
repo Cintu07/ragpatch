@@ -15,7 +15,8 @@ results/*/bench_circuits/
 results/*/bench_work/
 # render.py output. only the charts the readme shows are tracked.
 results/diagrams/*
-!results/diagrams/ablation_light.png
+!results/diagrams/speedup_light.png
+!results/diagrams/steps_light.png
 !results/diagrams/cells_light.png
 diagrams/handbook/*.pdf
 *.pt
