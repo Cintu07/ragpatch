@@ -1,0 +1,98 @@
+{
+  "hardware": {
+    "python": "3.12.10",
+    "platform": "Windows-11-10.0.26300-SP0",
+    "torch": "2.11.0+cu128",
+    "cuda_available": true,
+    "cuda": "12.8",
+    "device_name": "NVIDIA GeForce RTX 5060 Laptop GPU",
+    "device_total_vram_bytes": 8546484224,
+    "compute_capability": "12.0"
+  },
+  "results": [
+    {
+      "name": "reference",
+      "wall_s": 25.306951199891046,
+      "device": "cuda",
+      "peak_vram_bytes": 2917426176,
+      "extra": {}
+    },
+    {
+      "name": "folded_sequential",
+      "wall_s": 22.631058300146833,
+      "device": "cuda",
+      "peak_vram_bytes": 4736730112,
+      "extra": {}
+    },
+    {
+      "name": "folded_grouped",
+      "wall_s": 21.563958500046283,
+      "device": "cuda",
+      "peak_vram_bytes": 4735475712,
+      "extra": {}
+    }
+  ],
+  "extra": {
+    "model": "gpt2",
+    "task": "mcqa",
+    "split": "train",
+    "num_examples": 100,
+    "batch_size": 5,
+    "ig_steps": 5,
+    "max_rows": 10,
+    "configs": {
+      "reference": {
+        "wall_s": 25.306951199891046,
+        "peak_vram_bytes": 2917426176
+      },
+      "folded_sequential": {
+        "wall_s": 22.631058300146833,
+        "peak_vram_bytes": 4736730112,
+        "speedup_vs_reference": 1.1182398482764215,
+        "parity_vs_reference": {
+          "max_abs_err": 4.470348358154297e-08,
+          "mean_abs_err": 5.0871702683696896e-11,
+          "rel_l2_err": 4.737931349706864e-07,
+          "cosine_similarity": 1.000004529953003,
+          "top1pct_abs_overlap": 1.0,
+          "n_edges_scored": 69865
+        },
+        "batch_stats": {
+          "n_examples": 100,
+          "n_batches": 20,
+          "ragged_tokens": 3322,
+          "padded_tokens": 3500,
+          "padding_waste_fraction": 0.05085714285714282,
+          "grouped": false,
+          "steps": 5,
+          "batch_size": 5,
+          "max_rows": 10
+        }
+      },
+      "folded_grouped": {
+        "wall_s": 21.563958500046283,
+        "peak_vram_bytes": 4735475712,
+        "speedup_vs_reference": 1.1735763264354608,
+        "parity_vs_reference": {
+          "max_abs_err": 5.960464477539063e-08,
+          "mean_abs_err": 4.9650551031676926e-11,
+          "rel_l2_err": 5.353153190251297e-07,
+          "cosine_similarity": 1.000004529953003,
+          "top1pct_abs_overlap": 1.0,
+          "n_edges_scored": 69865
+        },
+        "batch_stats": {
+          "n_examples": 100,
+          "n_batches": 20,
+          "ragged_tokens": 3322,
+          "padded_tokens": 3330,
+          "padding_waste_fraction": 0.002402402402402415,
+          "grouped": true,
+          "steps": 5,
+          "batch_size": 5,
+          "max_rows": 10
+        }
+      }
+    }
+  }
+}

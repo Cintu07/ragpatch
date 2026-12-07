@@ -1,0 +1,110 @@
+results
+
+machine. rtx 5060 laptop gpu with 8 gb of vram. python 3.12. torch
+2.11.0 with cuda 12.8. transformerlens 3.9.0 because the 4.x line
+removed the hooked transformer class that mib and eap ig import.
+
+method. each config runs in a fresh process through
+scripts/run_bench_cell.py. one warmup pass over the cell, then one
+timed pass. parity gets computed from the saved score tensors. the
+json files under results/bench_work hold the per config records and
+results/benchmark_*.json holds the joined cell tables.
+
+primary cell
+
+gpt2 small, ioi, 100 train examples, batch size 5, five ig steps.
+folding used a forty row cap for this run.
+
+| config | wall time | peak vram | speedup |
+| --- | --- | --- | --- |
+| reference | 24.951 s | 2.32 gb | 1.00 |
+| folded, sequential batches | 107.450 s | 6.80 gb | 0.23 |
+| folded, grouped batches | 11.567 s | 6.79 gb | 2.16 |
+
+parity for both folded configs against the reference scores. cosine
+similarity 1.000002. largest absolute difference 2.4e-07. overlap of
+the top one percent edges by absolute score is 1.000. the scores agree
+to float noise. the speedup is scheduling only.
+
+token accounting for the same cell. true tokens total 1735. sequential
+batches pad that to 1980 tokens. grouped batches pad it to 1755.
+grouping removes most padding waste. it does not explain a two times
+wall time gap on its own. the bigger effect on this card is shape
+stability. grouped batches repeat similar shapes in descending order
+and the caching allocator reuses blocks cleanly near the memory limit.
+sequential batches jump between shapes with peak allocation close to
+vram and the allocator spends its time splitting and retrying blocks.
+folded sequential with a twenty row cap measured 46.943 s on the same
+cell, still slower than the reference and still far behind grouped.
+
+other cells
+
+same settings. batch size five, five ig steps, 100 train examples,
+fresh process per config. row caps differ per cell because backward
+memory differs. gpt2 ioi ran at forty rows. qwen2.5 ioi and gpt2 mcqa
+ran at ten rows. the engine now picks a cap on its own from card size
+and model shape per batch, and the picked caps land on the same
+numbers. a qwen grouped run on the auto cap measured 28.699 s at 5.80
+gb peak, against 28.629 s for the explicit ten row run.
+
+qwen2.5 0.5b on ioi, ten row cap
+
+| config | wall time | peak vram | speedup |
+| --- | --- | --- | --- |
+| reference | 34.273 s | 4.61 gb | 1.00 |
+| folded, sequential batches | 48.070 s | 5.82 gb | 0.71 |
+| folded, grouped batches | 28.629 s | 5.80 gb | 1.20 |
+
+gpt2 small on mcqa, ten row cap
+
+| config | wall time | peak vram | speedup |
+| --- | --- | --- | --- |
+| reference | 25.307 s | 2.92 gb | 1.00 |
+| folded, sequential batches | 22.631 s | 4.74 gb | 1.12 |
+| folded, grouped batches | 21.564 s | 4.74 gb | 1.17 |
+
+parity on gpt2 cells is exact in fp32. largest absolute difference
+under 6e-08 on mcqa and 2.4e-07 on ioi. cosine similarity is 1.0 to
+six decimal places and top one percent edge overlap is 1.000 on both
+folded configs. qwen runs in bf16, so parity sits at bf16 rounding
+scale. cosine similarity 0.99994, top one percent overlap 0.985, and
+the largest absolute difference is 0.03125 which is one bf16 step at
+the largest score magnitudes. relative l2 error is 0.019 on both
+folded qwen configs. treat qwen scores as the same circuits up to
+bf16 reduction order, not as bit exact.
+
+token accounting on the other cells matches the ioi pattern. qwen
+ioi pads 1965 tokens sequential against 1740 grouped on 1718 true
+tokens. gpt2 mcqa pads 3500 sequential against 3330 grouped on 3322
+true tokens. grouping removes most padding in both cases and buys
+little wall time on mcqa because prompts there are long and fairly
+uniform.
+
+where folding loses
+
+at batch size 20 with five ig steps the folded rows hit one hundred
+and backward activations spill past vram. one run at twenty examples
+measured the reference at 4.785 s and folded grouped at 13.229 s. the
+chunk planner exists for this case. it caps rows so the engine falls
+back toward the reference loop instead of paging shared memory. a
+bigger card can raise the cap. this card cannot.
+
+two bugs came out of the first parity runs and both are fixed in the
+engine. averaging the metric over folded rows weighted ig steps by
+chunk size, so the last chunk counted double. the engine now sums
+per row scores and divides by the batch size alone, which matches the
+reference loop scale per step. the second was a default row cap of
+steps times batch size, which put a hundred rows into backward on an
+8 gb card. the cap is forty now.
+
+what to take from this
+
+the reference loop is launch bound at small batch sizes. five ig steps
+at batch five means dozens of tiny passes. folding removes most of
+those launches and grouped batches keep the allocator calm at high
+memory pressure. peak vram roughly triples. on cards with more room
+the row cap can go up and the folded path should pull further ahead.
+on this card the honest claim is 2.16 times on the primary cell at
+exact parity, with the memory cost printed next to it. the qwen and
+mcqa cells give 1.20 and 1.17 times at lower row caps, which is the
+same trade with the memory volume turned up.

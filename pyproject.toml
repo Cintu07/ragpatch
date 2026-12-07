@@ -1,0 +1,44 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "ragpatch"
+version = "0.1.0"
+description = "fast edge attribution patching for the mib benchmark. same scores, less time."
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "Apache-2.0" }
+dependencies = [
+    "torch",
+    "numpy",
+    "tqdm",
+]
+
+[project.optional-dependencies]
+# Needed only for scripts/run_baseline.py against real MIB models.
+mib = [
+    # 4.x removed HookedTransformer. mib and eap ig still import it.
+    "transformer-lens==3.9.0",
+    "huggingface-hub",
+    "tabulate>=0.9.0",
+]
+dev = ["pytest", "matplotlib"]
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/raggedpatch"]
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py310"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B"]
+
+[tool.ruff.lint.per-file-ignores]
+# scripts adjust sys.path before importing the local package on purpose
+"scripts/*.py" = ["E402"]
