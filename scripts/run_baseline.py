@@ -23,11 +23,11 @@ sys.path.insert(0, str(REPO_ROOT / "src"))
 
 import torch
 
-from raggedpatch.bench import hardware_info, measure, save_results
+from ragpatch.bench import hardware_info, measure, save_results
 
 
 def run_selftest(out: Path) -> None:
-    from raggedpatch.scoring import scores_step_folded, scores_step_loop
+    from ragpatch.scoring import scores_step_folded, scores_step_loop
 
     torch.manual_seed(0)
     B, P, D, S = 8, 32, 64, 5

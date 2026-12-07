@@ -7,6 +7,7 @@ results/circuits_reference/
 results/circuits_ragged/
 results/bench_work/
 results/bench_circuits/reference/
+results/bench_circuits/reference_grouped/
 results/bench_circuits/folded_sequential/
 *.pt
 *.pth

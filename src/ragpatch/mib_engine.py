@@ -62,22 +62,24 @@ def make_batches(
 def _auto_max_rows(
     model, n_pos: int, batch_size_now: int, total_vram_bytes: int | None = None
 ) -> int:
-    """pick a folded row cap from card size and model shape.
+    """pick one folded row cap from card size and model shape.
 
     backward saved activations grow with rows times positions times
     layers times width. the factor below is a rough bytes per unit
-    number fitted on the three measured cells in docs/results.md. it
-    lands near ten rows for qwen2.5 on ioi, near ten for gpt2 on mcqa
-    with long prompts, and near twenty five for gpt2 on ioi, all on an
-    8 gb card. the result rounds up to a whole number of steps at the
-    current batch size and never drops below one step.
+    number fitted on the measured cells in docs/results.md. callers
+    pass the longest prompt length in the whole run, so one cap covers
+    every batch. a single cap matters because varying the cap per
+    batch changes allocation shapes constantly and the measured folded
+    time blew up five fold even though peak memory went down. the
+    result rounds up to a whole number of steps at the current batch
+    size and never drops below one step.
     """
     if total_vram_bytes is None:
         if not torch.cuda.is_available():
             return 40
         total_vram_bytes = torch.cuda.get_device_properties(model.cfg.device).total_memory
-    budget = 0.45 * total_vram_bytes
-    per_row = 1100 * n_pos * model.cfg.n_layers * model.cfg.d_model
+    budget = 0.55 * total_vram_bytes
+    per_row = 1000 * n_pos * model.cfg.n_layers * model.cfg.d_model
     rows = int(budget // max(per_row, 1))
     rows = max(batch_size_now, rows)
     steps_of = -(-rows // batch_size_now)
@@ -106,10 +108,11 @@ def attribute_eap_ig_folded(
 
     if steps <= 0:
         raise ValueError("steps must be positive")
-    # max_rows given by the caller wins. otherwise each batch picks its
-    # own cap from the card size and the model shape. see _auto_max_rows.
-
     lengths = pair_token_lengths(model, examples)
+    # max_rows given by the caller wins. otherwise one cap for the
+    # whole run comes from the longest prompt. see _auto_max_rows.
+    if max_rows is None:
+        max_rows = _auto_max_rows(model, max(lengths), batch_size)
     batches = make_batches(lengths, batch_size, grouped, max_tokens=max_tokens)
     stats = batch_stats(lengths, batches)
 
@@ -144,7 +147,7 @@ def attribute_eap_ig_folded(
             # clean side of the interpolation path
             input_clean = input_corrupt - activation_difference[:, :, input_index]
 
-        cap = max_rows if max_rows is not None else _auto_max_rows(model, n_pos, batch_size_now)
+        cap = max_rows
         caps_used.append(cap)
         for step_start, step_end in plan_step_chunks(steps, batch_size_now, cap):
             chunk_steps = step_end - step_start

@@ -1,8 +1,10 @@
 """benchmark reference eap ig against the folded engine. same examples.
 
-three configs per cell. reference uses the mib codes own attribute
-function. folded_sequential uses the folded engine with plain batches.
-folded_grouped adds grouping by token length.
+four configs per cell. reference uses the mib codes own attribute
+function. reference_grouped runs that same function over batches
+grouped by token length with no folding, which isolates the grouping
+effect. folded_sequential uses the folded engine with plain batches.
+folded_grouped adds grouping by token length on top of folding.
 
 run with no only flag to do every config in one process. that mode is
 handy for a quick parity check. allocator state carries between
@@ -24,10 +26,11 @@ sys.path.insert(0, str(REPO_ROOT / "src"))
 
 import torch
 
-from raggedpatch.bench import BenchResult, measure, save_results
-from raggedpatch.mib_engine import attribute_eap_ig_folded, collect_examples
+from ragpatch.batching import batch_stats, length_grouped_batches, sequential_batches
+from ragpatch.bench import BenchResult, measure, save_results
+from ragpatch.mib_engine import attribute_eap_ig_folded, collect_examples, pair_token_lengths
 
-CONFIGS = ("reference", "folded_sequential", "folded_grouped")
+CONFIGS = ("reference", "reference_grouped", "folded_sequential", "folded_grouped")
 
 
 def parity_metrics(reference: torch.Tensor, candidate: torch.Tensor) -> dict:
@@ -99,10 +102,40 @@ def save_circuit(graph, out_dir: Path, label: str, args) -> Path:
 def make_runner(name, model, graph, dataset, metric, examples, args):
     from eap.attribute import attribute
 
-    if name == "reference":
+    if name in ("reference", "reference_grouped"):
+        grouped_ref = name == "reference_grouped"
+        lengths = pair_token_lengths(model, examples)
+        if grouped_ref:
+            batches_idx = length_grouped_batches(lengths, args.batch_size)
+        else:
+            batches_idx = sequential_batches(len(lengths), args.batch_size)
+        stats = batch_stats(lengths, batches_idx)
+        stats_dict = {
+            "n_examples": stats.n_examples,
+            "n_batches": stats.n_batches,
+            "ragged_tokens": stats.ragged_tokens,
+            "padded_tokens": stats.padded_tokens,
+            "padding_waste_fraction": stats.padding_waste_fraction,
+            "grouped": grouped_ref,
+            "steps": args.ig_steps,
+            "batch_size": args.batch_size,
+            "max_rows": args.max_rows,
+        }
+        grouped_batches = [
+            (
+                [examples[i][0] for i in idx],
+                [examples[i][1] for i in idx],
+                tuple(examples[i][2] for i in idx),
+            )
+            for idx in batches_idx
+        ]
 
         def run_reference():
-            loader = dataset.to_dataloader(batch_size=args.batch_size)
+            loader = (
+                grouped_batches
+                if grouped_ref
+                else dataset.to_dataloader(batch_size=args.batch_size)
+            )
             attribute(
                 model,
                 graph,
@@ -113,7 +146,7 @@ def make_runner(name, model, graph, dataset, metric, examples, args):
                 ig_steps=args.ig_steps,
                 intervention_dataloader=loader,
             )
-            return graph.scores.clone(), None
+            return graph.scores.clone(), stats_dict
 
         return run_reference
 
@@ -200,7 +233,11 @@ def main() -> None:
         result, (scores, stats) = measure(name, runner, warmup=args.warmup)
         save_circuit(graph, circuit_root, name, args)
         records.append(result)
-        info = {"wall_s": result.wall_s, "peak_vram_bytes": result.peak_vram_bytes}
+        info = {
+            "wall_s": result.wall_s,
+            "peak_vram_bytes": result.peak_vram_bytes,
+            "batch_stats": stats,
+        }
         if name == "reference":
             ref_scores = scores
         else:

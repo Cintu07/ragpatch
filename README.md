@@ -8,16 +8,16 @@ the mib circuit track locates the model components that matter for a task. the r
 
 ## results
 
-all cells used 100 train examples, batch size 5, and five ig steps on an rtx 5060 laptop with 8 gb of vram. each config ran in a fresh process after one warmup pass.
+all cells used 100 train examples, batch size 5, and five ig steps on an rtx 5060 laptop with 8 gb of vram. each config ran in a fresh process after one warmup pass. the gpt2 ioi row is the median of three repeats per config. the other rows are single timed runs.
 
 | model | task | reference | ragpatch grouped | speedup | peak memory grouped |
 | --- | --- | --- | --- | --- | --- |
-| gpt2 small | ioi | 24.951 s | 11.567 s | 2.16 times | 6.79 gb |
+| gpt2 small | ioi | 16.368 s | 12.380 s | 1.32 times | 6.79 gb |
 | qwen2.5 0.5b | ioi | 34.273 s | 28.629 s | 1.20 times | 5.80 gb |
 | gpt2 small | mcqa | 25.307 s | 21.564 s | 1.17 times | 4.74 gb |
 | qwen2.5 0.5b | mcqa | 52.924 s | 48.355 s | 1.09 times | 5.34 gb |
 
-parity on the fp32 gpt2 cells is exact to float noise, with cosine similarity 1.0 and complete overlap of the top edges. qwen runs in bf16, so parity there sits at bf16 rounding scale with cosine similarity 0.99994. peak memory rises where folding wins. full tables plus token counts live in [docs/results.md](docs/results.md). the losing cases live there too.
+parity on the fp32 gpt2 cells is exact to float noise, with cosine similarity 1.0 and complete overlap of the top edges. qwen runs in bf16, so parity there sits at bf16 rounding scale with cosine similarity 0.99994. peak memory rises where folding wins. on the primary cell, grouping alone on the reference bought 1.11 times. folding on top bought another 1.19 times. full tables plus token counts live in [docs/results.md](docs/results.md). the losing cases live there too.
 
 ![wall time per config on the four measured cells](results/speedup.png)
 
@@ -25,7 +25,7 @@ parity on the fp32 gpt2 cells is exact to float noise, with cosine similarity 1.
 
 1. grouping by length. batch stats count padded tokens against true tokens so the saving stays measurable instead of guessed.
 2. folding steps into rows. each example appears once per step in a single large batch. the metric gets summed per row and divided by the batch size alone, which keeps the reference scale exact.
-3. capping rows per batch. backward activations grow with rows times positions times layers times width. the cap comes from card size plus model shape, so a 24 layer model lands near ten rows where gpt2 on ioi allows twenty five.
+3. capping rows per batch. backward activations grow with rows times positions times layers times width. one cap for the whole run comes from card size plus model shape and the longest prompt, so a 24 layer model lands near ten to fifteen rows where gpt2 on ioi allows twenty five.
 
 ## run it
 
@@ -57,15 +57,15 @@ python scripts/make_plot.py
 
 ## layout
 
-1. `src/raggedpatch/batching.py` groups examples by length and counts padding waste.
-2. `src/raggedpatch/ig.py` folds steps into batch rows and plans chunks under a row cap.
-3. `src/raggedpatch/scoring.py` holds the loop version and the folded version for parity checks.
-4. `src/raggedpatch/mib_engine.py` runs folded eap ig on real mib hooks.
-5. `src/raggedpatch/bench.py` times runs and records peak vram with hardware notes.
+1. `src/ragpatch/batching.py` groups examples by length and counts padding waste.
+2. `src/ragpatch/ig.py` folds steps into batch rows and plans chunks under a row cap.
+3. `src/ragpatch/scoring.py` holds the loop version and the folded version for parity checks.
+4. `src/ragpatch/mib_engine.py` runs folded eap ig on real mib hooks.
+5. `src/ragpatch/bench.py` times runs and records peak vram with hardware notes.
 6. `scripts/run_baseline.py` times the reference path or runs the cpu self test.
 7. `scripts/bench_folded.py` and `scripts/run_bench_cell.py` produce the cell tables.
 8. `scripts/upload_circuits.py` pushes valid circuit folders to huggingface.
-9. `docs/results.md` carries the measured tables. `docs/env_setup.md` and `docs/launch.md` cover setup plus publishing.
+9. `docs/results.md` carries the measured tables. `docs/env_setup.md` covers setup on windows.
 
 ## limits
 

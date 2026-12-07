@@ -6,20 +6,35 @@ removed the hooked transformer class that mib and eap ig import.
 
 method. each config runs in a fresh process through
 scripts/run_bench_cell.py. one warmup pass over the cell, then one
-timed pass. parity gets computed from the saved score tensors. the
-json files under results/bench_work hold the per config records and
-results/benchmark_*.json holds the joined cell tables.
+timed pass. the primary cell ran three repeats per config and the
+table below shows medians with every round kept in the json. other
+cells are single timed runs. parity gets computed from the saved
+score tensors. the json files under results/bench_work hold the per
+config records and results/benchmark_*.json holds the joined cell
+tables.
 
 primary cell
 
 gpt2 small, ioi, 100 train examples, batch size 5, five ig steps.
-folding used a forty row cap for this run.
+folding used the auto global row cap, which picked twenty five rows
+from the longest prompt in the set. times are medians of three fresh
+process repeats per config, except the sequential folded row, which
+is the earlier single run at a forty row cap.
 
 | config | wall time | peak vram | speedup |
 | --- | --- | --- | --- |
-| reference | 24.951 s | 2.32 gb | 1.00 |
+| reference | 16.368 s | 2.32 gb | 1.00 |
+| reference with grouping only | 14.707 s | 2.32 gb | 1.11 |
+| folded, grouped batches | 12.380 s | 6.79 gb | 1.32 |
 | folded, sequential batches | 107.450 s | 6.80 gb | 0.23 |
-| folded, grouped batches | 11.567 s | 6.79 gb | 2.16 |
+
+the grouping only row is the ablation that matters. grouping on the
+reference alone buys 1.11 times. folding on top of grouping buys
+another 1.19 times. the first single run headline of 2.16 times came
+from a slow reference sample at 24.951 seconds. the median reference
+time across repeats is 16.368 seconds, so the honest total speedup on
+this cell is 1.32 times. round times for every config sit in the cell
+json as spread.
 
 parity for both folded configs against the reference scores. cosine
 similarity 1.000002. largest absolute difference 2.4e-07. overlap of
@@ -28,10 +43,10 @@ to float noise. the speedup is scheduling only.
 
 token accounting for the same cell. true tokens total 1735. sequential
 batches pad that to 1980 tokens. grouped batches pad it to 1755.
-grouping removes most padding waste. it does not explain a two times
-wall time gap on its own. the bigger effect on this card is shape
-stability. grouped batches repeat similar shapes in descending order
-and the caching allocator reuses blocks cleanly near the memory limit.
+grouping removes most padding waste. padding alone still does not
+explain the grouped folded time. shape stability matters on this card
+because grouped batches repeat similar shapes in descending order and
+the caching allocator reuses blocks cleanly near the memory limit.
 sequential batches jump between shapes with peak allocation close to
 vram and the allocator spends its time splitting and retrying blocks.
 folded sequential with a twenty row cap measured 46.943 s on the same
@@ -40,12 +55,15 @@ cell, still slower than the reference and still far behind grouped.
 other cells
 
 same settings. batch size five, five ig steps, 100 train examples,
-fresh process per config. row caps differ per cell because backward
-memory differs. gpt2 ioi ran at forty rows. qwen2.5 ioi and gpt2 mcqa
-ran at ten rows. the engine now picks a cap on its own from card size
-and model shape per batch, and the picked caps land on the same
-numbers. a qwen grouped run on the auto cap measured 28.699 s at 5.80
-gb peak, against 28.629 s for the explicit ten row run.
+fresh process per config. those cells are single timed runs. row caps
+differ per cell because backward memory differs. gpt2 ioi median runs
+used the auto global cap at twenty five rows. qwen2.5 ioi and gpt2
+mcqa ran at ten rows. the engine now picks one global cap from card
+size, model shape, and the longest prompt in the set. picking a
+different cap per batch measured five fold slower on gpt2 ioi because
+allocation shapes kept changing near the memory limit. a qwen grouped
+run on the auto cap measured 28.699 s at 5.80 gb peak, against 28.629
+s for the explicit ten row run.
 
 qwen2.5 0.5b on ioi, ten row cap
 
@@ -109,7 +127,8 @@ chunk size, so the last chunk counted double. the engine now sums
 per row scores and divides by the batch size alone, which matches the
 reference loop scale per step. the second was a default row cap of
 steps times batch size, which put a hundred rows into backward on an
-8 gb card. the cap is forty now.
+8 gb card. the cap now comes from the auto rule over the longest
+prompt in the set, applied once for the whole run.
 
 what to take from this
 
@@ -118,7 +137,10 @@ at batch five means dozens of tiny passes. folding removes most of
 those launches and grouped batches keep the allocator calm at high
 memory pressure. peak vram roughly triples. on cards with more room
 the row cap can go up and the folded path should pull further ahead.
-on this card the honest claim is 2.16 times on the primary cell at
-exact parity, with the memory cost printed next to it. the other cells
-give 1.20, 1.17, and 1.09 times at lower row caps, which is the same
-trade with the memory volume turned up.
+on this card the honest claim is much smaller than the first single
+run suggested. medians give 1.32 times on the primary cell and
+grouping alone accounts for 1.11 times of that. folding on top
+accounts for the rest. the other cells give 1.20, 1.17, and 1.09
+times at lower row caps, which is the same trade with the memory
+volume turned up. exact parity still holds on the gpt2 cells, with
+the memory cost printed next to every speedup.

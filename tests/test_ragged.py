@@ -8,15 +8,15 @@ downloads.
 
 import torch
 
-from raggedpatch.batching import batch_stats, length_grouped_batches, sequential_batches
-from raggedpatch.ig import (
+from ragpatch.batching import batch_stats, length_grouped_batches, sequential_batches
+from ragpatch.ig import (
     fold_ig_steps,
     ig_alphas,
     mean_over_steps,
     per_row_alphas,
     plan_step_chunks,
 )
-from raggedpatch.scoring import scores_step_folded, scores_step_loop
+from ragpatch.scoring import scores_step_folded, scores_step_loop
 
 
 def test_batches_cover_every_example_once():

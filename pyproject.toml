@@ -26,7 +26,7 @@ mib = [
 dev = ["pytest", "matplotlib"]
 
 [tool.hatch.build.targets.wheel]
-packages = ["src/raggedpatch"]
+packages = ["src/ragpatch"]
 
 [tool.pytest.ini_options]
 pythonpath = ["src"]

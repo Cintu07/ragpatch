@@ -12,21 +12,21 @@
   "results": [
     {
       "name": "reference",
-      "wall_s": 24.950749300187454,
+      "wall_s": 16.368319200119004,
       "device": "cuda",
       "peak_vram_bytes": 2322682880,
       "extra": {}
     },
     {
-      "name": "folded_sequential",
-      "wall_s": 107.45003740000539,
+      "name": "reference_grouped",
+      "wall_s": 14.706654799869284,
       "device": "cuda",
-      "peak_vram_bytes": 6796693504,
+      "peak_vram_bytes": 2323867136,
       "extra": {}
     },
     {
       "name": "folded_grouped",
-      "wall_s": 11.567122400039807,
+      "wall_s": 12.379602799890563,
       "device": "cuda",
       "peak_vram_bytes": 6787424256,
       "extra": {}
@@ -40,23 +40,21 @@
     "batch_size": 5,
     "ig_steps": 5,
     "max_rows": null,
+    "repeats": 3,
     "configs": {
       "reference": {
-        "wall_s": 24.950749300187454,
-        "peak_vram_bytes": 2322682880
-      },
-      "folded_sequential": {
-        "wall_s": 107.45003740000539,
-        "peak_vram_bytes": 6796693504,
-        "speedup_vs_reference": 0.23220791638538976,
-        "parity_vs_reference": {
-          "max_abs_err": 2.384185791015625e-07,
-          "mean_abs_err": 1.1352042916801253e-10,
-          "rel_l2_err": 2.50527704379853e-07,
-          "cosine_similarity": 1.0000020265579224,
-          "top1pct_abs_overlap": 1.0,
-          "n_edges_scored": 69865
-        },
+        "wall_s": 16.368319200119004,
+        "peak_vram_bytes": 2322682880,
+        "round_walls_s": [
+          48.601788700092584,
+          16.368319200119004,
+          16.24431259999983
+        ],
+        "round_peak_vram_bytes": [
+          2322682880,
+          2322682880,
+          2322682880
+        ],
         "batch_stats": {
           "n_examples": 100,
           "n_batches": 20,
@@ -66,21 +64,22 @@
           "grouped": false,
           "steps": 5,
           "batch_size": 5,
-          "max_rows": 40
+          "max_rows": null
         }
       },
-      "folded_grouped": {
-        "wall_s": 11.567122400039807,
-        "peak_vram_bytes": 6787424256,
-        "speedup_vs_reference": 2.157040311089091,
-        "parity_vs_reference": {
-          "max_abs_err": 2.384185791015625e-07,
-          "mean_abs_err": 1.8009660429640917e-10,
-          "rel_l2_err": 2.4473515904820287e-07,
-          "cosine_similarity": 1.0000020265579224,
-          "top1pct_abs_overlap": 1.0,
-          "n_edges_scored": 69865
-        },
+      "reference_grouped": {
+        "wall_s": 14.706654799869284,
+        "peak_vram_bytes": 2323867136,
+        "round_walls_s": [
+          18.725712399929762,
+          14.504460700089112,
+          14.706654799869284
+        ],
+        "round_peak_vram_bytes": [
+          2323867136,
+          2323867136,
+          2323867136
+        ],
         "batch_stats": {
           "n_examples": 100,
           "n_batches": 20,
@@ -90,7 +89,72 @@
           "grouped": true,
           "steps": 5,
           "batch_size": 5,
-          "max_rows": 40
+          "max_rows": null
+        },
+        "speedup_vs_reference": 1.1129872444047908,
+        "parity_vs_reference": {
+          "max_abs_err": 2.384185791015625e-07,
+          "mean_abs_err": 1.6443697792301037e-10,
+          "rel_l2_err": 2.811254013418574e-07,
+          "cosine_similarity": 1.0000019073486328,
+          "top1pct_abs_overlap": 1.0,
+          "n_edges_scored": 69865
+        }
+      },
+      "folded_grouped": {
+        "wall_s": 12.379602799890563,
+        "peak_vram_bytes": 6787424256,
+        "round_walls_s": [
+          28.838596400106326,
+          12.379602799890563,
+          11.80411269981414
+        ],
+        "round_peak_vram_bytes": [
+          6787424256,
+          6787424256,
+          6787424256
+        ],
+        "batch_stats": {
+          "n_examples": 100,
+          "n_batches": 20,
+          "ragged_tokens": 1735,
+          "padded_tokens": 1755,
+          "padding_waste_fraction": 0.01139601139601143,
+          "grouped": true,
+          "steps": 5,
+          "batch_size": 5,
+          "max_rows": 25,
+          "caps_used": [
+            25,
+            25,
+            25,
+            25,
+            25,
+            25,
+            25,
+            25,
+            25,
+            25,
+            25,
+            25,
+            25,
+            25,
+            25,
+            25,
+            25,
+            25,
+            25,
+            25
+          ]
+        },
+        "speedup_vs_reference": 1.322200676766762,
+        "parity_vs_reference": {
+          "max_abs_err": 2.384185791015625e-07,
+          "mean_abs_err": 1.8009660429640917e-10,
+          "rel_l2_err": 2.4473515904820287e-07,
+          "cosine_similarity": 1.0000020265579224,
+          "top1pct_abs_overlap": 1.0,
+          "n_edges_scored": 69865
         }
       }
     }

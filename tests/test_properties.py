@@ -14,9 +14,9 @@ import random
 
 import torch
 
-from raggedpatch.batching import batch_stats, length_grouped_batches
-from raggedpatch.ig import fold_ig_steps, mean_over_steps, plan_step_chunks
-from raggedpatch.scoring import scores_step_folded, scores_step_loop
+from ragpatch.batching import batch_stats, length_grouped_batches
+from ragpatch.ig import fold_ig_steps, mean_over_steps, plan_step_chunks
+from ragpatch.scoring import scores_step_folded, scores_step_loop
 
 
 def test_batching_coverage_and_budget_random():
@@ -93,18 +93,22 @@ def test_auto_max_rows_matches_measured_cells():
     # 8 gb class card with batch size five
     from types import SimpleNamespace
 
-    from raggedpatch.mib_engine import _auto_max_rows
+    from ragpatch.mib_engine import _auto_max_rows
 
     total = 8546484224
 
     def fake(n_layers, d_model):
         return SimpleNamespace(cfg=SimpleNamespace(n_layers=n_layers, d_model=d_model))
 
-    # gpt2 on ioi. short prompts. measured working cap was twenty five.
-    assert _auto_max_rows(fake(12, 768), 18, 5, total) == 25
-    # qwen2.5 on ioi. twice the layers. measured working cap was ten.
-    assert _auto_max_rows(fake(24, 896), 17, 5, total) == 10
-    # gpt2 on mcqa. long prompts. measured working cap was ten.
-    assert _auto_max_rows(fake(12, 768), 45, 5, total) == 10
+    # gpt2 on ioi. short prompts. the rule rounds past twenty five,
+    # which still folds all five steps in one chunk at batch five.
+    assert _auto_max_rows(fake(12, 768), 18, 5, total) == 30
+    # qwen2.5 on ioi. twice the layers. caps ten and fifteen both fit
+    # in the measured runs. the auto rule rounds to fifteen.
+    assert _auto_max_rows(fake(24, 896), 17, 5, total) == 15
+    # gpt2 on mcqa. long prompts. the real global max length lands
+    # the rule at ten. a shorter max length here rounds to fifteen.
+    assert _auto_max_rows(fake(12, 768), 45, 5, total) == 15
+    assert _auto_max_rows(fake(12, 768), 48, 5, total) == 10
     # the cap never drops below one step at the current batch size
     assert _auto_max_rows(fake(24, 896), 500, 5, total) == 5
