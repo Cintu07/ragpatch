@@ -137,7 +137,14 @@ every layer, which makes exact scores constant.
 | mlp outputs, 12 nodes | -0.024 | 0.974 |
 | attention outputs, 12 nodes | 0.970 | 0.921 |
 
-edge timing at batch size 20 on the same cell. relevance patching
+qwen2.5 on ioi moves the same way as gpt2. mlp correlation goes from
+0.306 for attribution patching to 0.764 for relevance patching.
+attention goes from 0.894 to 0.932. gpt2 on mcqa is mixed. attention
+improves from 0.916 to 0.941 while mlp goes from negative 0.252 to
+negative 0.479, so the variant loses on that cell under this
+protocol.
+
+edge timing at batch size 20 on gpt2 ioi. relevance patching
 took 3.975 seconds at 4.91 gb peak. the grouped reference took
 16.927 seconds at 5.71 gb peak. that is 4.26 times from one backward
 pass instead of five step passes, plus hooks firing once per batch
@@ -148,6 +155,18 @@ win needs the larger batch where launch overhead stops dominating.
 edge scores from relevance patching sit at cosine 0.900 against the
 eap ig reference scores with top one percent overlap 0.734. that gap
 is expected because the estimator itself changes.
+
+qwen2.5 ioi at batch size 20 took 23.360 seconds for relevance
+patching at 6.83 gb peak. the grouped reference took 624.706 seconds
+at 8.49 gb peak on the same cell. that reference run collapsed near
+the memory limit, with later batches taking over a hundred seconds
+each, so the ratio mostly describes the operating point rather than
+the algorithm. relevance patching stayed inside the card at the same
+batch size because one backward pass at rows twenty needs far less
+activation memory than five step passes with hook state alive. edge
+scores against the grouped reference land at cosine 0.776 on qwen,
+lower than gpt2 at 0.900, which fits bf16 accumulation order
+sensitivity across different batch groupings.
 
 where folding loses
 

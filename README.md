@@ -19,7 +19,7 @@ all cells used 100 train examples, batch size 5, and five ig steps on an rtx 506
 
 parity on the fp32 gpt2 cells is exact to float noise, with cosine similarity 1.0 and complete overlap of the top edges. qwen runs in bf16, so parity there sits at bf16 rounding scale with cosine similarity 0.99994. peak memory rises where folding wins. on the primary cell, grouping alone on the reference bought 1.11 times. folding on top bought another 1.19 times. a relevance patching variant with one backward pass tracks exact mlp patching far better than plain attribution patching on gpt2 ioi and runs about four times faster than the grouped reference at batch size twenty. full tables plus token counts live in [docs/results.md](docs/results.md). the losing cases live there too.
 
-![wall time per config on the four measured cells](results/speedup.png)
+![wall time per config on the four measured cells](results/diagrams/speedup_light.png)
 
 ## how it works
 
