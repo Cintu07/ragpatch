@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "ragpatch"
-version = "0.1.0"
+version = "0.3.0"
 description = "fast edge attribution patching for the mib benchmark. same scores, less time."
 readme = "README.md"
 requires-python = ">=3.10"

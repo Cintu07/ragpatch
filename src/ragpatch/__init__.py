@@ -1,11 +1,12 @@
-"""fast eap and eap ig attribution for the mib benchmark.
+"""fast eap ig attribution for the mib benchmark.
 
-two changes over the reference code, both exact in the math. examples
-get grouped by length so padding waste drops. ig steps get folded
-into the batch axis so the loop of small passes becomes one big pass.
-parity tests pin the scores down before any timing is trusted.
-relp.py holds the relevance propagation detach tricks for a single
-backward pass variant of the same scoring.
+deferred.py holds the current engine. it computes the same edge scores
+as the eap ig reference with deferred scoring, a lean transformerlens
+layout and passes sized from free memory, and attribute() takes the
+same arguments as eap.attribute.attribute. mib_engine.py holds the
+earlier folded engine and the relevance patching variant, with the
+detach tricks for that in relp.py. parity tests pin the scores down
+before any timing is trusted.
 """
 
 from .batching import (
@@ -14,12 +15,15 @@ from .batching import (
     length_grouped_batches,
     sequential_batches,
 )
+from .deferred import attribute, attribute_eap_ig_deferred
 from .ig import fold_ig_steps, mean_over_steps, per_row_alphas, plan_step_chunks
 from .mib_engine import attribute_eap_ig_folded, attribute_relp
 from .scoring import scores_step_folded, scores_step_loop
 
 __all__ = [
     "BatchStats",
+    "attribute",
+    "attribute_eap_ig_deferred",
     "attribute_eap_ig_folded",
     "attribute_relp",
     "batch_stats",
@@ -33,4 +37,4 @@ __all__ = [
     "sequential_batches",
 ]
 
-__version__ = "0.1.0"
+__version__ = "0.3.0"
