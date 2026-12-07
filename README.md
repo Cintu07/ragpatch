@@ -17,7 +17,7 @@ all cells used 100 train examples, batch size 5, and five ig steps on an rtx 506
 | gpt2 small | mcqa | 25.307 s | 21.564 s | 1.17 times | 4.74 gb |
 | qwen2.5 0.5b | mcqa | 52.924 s | 48.355 s | 1.09 times | 5.34 gb |
 
-parity on the fp32 gpt2 cells is exact to float noise, with cosine similarity 1.0 and complete overlap of the top edges. qwen runs in bf16, so parity there sits at bf16 rounding scale with cosine similarity 0.99994. peak memory rises where folding wins. on the primary cell, grouping alone on the reference bought 1.11 times. folding on top bought another 1.19 times. full tables plus token counts live in [docs/results.md](docs/results.md). the losing cases live there too.
+parity on the fp32 gpt2 cells is exact to float noise, with cosine similarity 1.0 and complete overlap of the top edges. qwen runs in bf16, so parity there sits at bf16 rounding scale with cosine similarity 0.99994. peak memory rises where folding wins. on the primary cell, grouping alone on the reference bought 1.11 times. folding on top bought another 1.19 times. a relevance patching variant with one backward pass tracks exact mlp patching far better than plain attribution patching on gpt2 ioi and runs about four times faster than the grouped reference at batch size twenty. full tables plus token counts live in [docs/results.md](docs/results.md). the losing cases live there too.
 
 ![wall time per config on the four measured cells](results/speedup.png)
 
@@ -60,10 +60,10 @@ python scripts/make_plot.py
 1. `src/ragpatch/batching.py` groups examples by length and counts padding waste.
 2. `src/ragpatch/ig.py` folds steps into batch rows and plans chunks under a row cap.
 3. `src/ragpatch/scoring.py` holds the loop version and the folded version for parity checks.
-4. `src/ragpatch/mib_engine.py` runs folded eap ig on real mib hooks.
+4. `src/ragpatch/mib_engine.py` runs folded eap ig and relevance patching on real mib hooks. `src/ragpatch/relp.py` holds the detach tricks behind the relevance variant.
 5. `src/ragpatch/bench.py` times runs and records peak vram with hardware notes.
 6. `scripts/run_baseline.py` times the reference path or runs the cpu self test.
-7. `scripts/bench_folded.py` and `scripts/run_bench_cell.py` produce the cell tables.
+7. `scripts/bench_folded.py` and `scripts/run_bench_cell.py` produce the cell tables. `scripts/bench_relp.py` validates relevance patching against exact patching.
 8. `scripts/upload_circuits.py` pushes valid circuit folders to huggingface.
 9. `docs/results.md` carries the measured tables. `docs/env_setup.md` covers setup on windows.
 

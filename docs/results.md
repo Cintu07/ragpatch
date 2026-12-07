@@ -112,6 +112,43 @@ true tokens. grouping removes most padding in both cases and buys
 little wall time on mcqa because prompts there are long and fairly
 uniform.
 
+relevance patching attempt
+
+src/ragpatch/relp.py implements the detach tricks from the relp paper
+with one change found by ablation. layernorm scales detach through
+hook_scale. gelu uses the identity rule through a wrapped activation.
+attention pattern detach stays off by default because it destroyed
+the mlp correlation in our validation. with pattern detach on, mlp
+correlation came out at negative 0.626. without it, mlp correlation
+lands at positive 0.974. the qk path carries the signal that later
+heads read from early mlp outputs, and detaching patterns cuts it.
+
+validation used exact patching as ground truth on gpt2 ioi with 100
+examples at batch size 20. exact effects patch clean acts into a
+corrupted run one node at a time. scores use the metric gradient, so
+a perfect tracker correlates at positive one. scripts/bench_relp.py
+holds the protocol and results/relp_validation_gpt2_ioi.json holds
+the vectors. residual stream outputs stay out of the table because
+patching the whole stream at any layer recovers the full metric at
+every layer, which makes exact scores constant.
+
+| class | attribution patching | relevance patching |
+| --- | --- | --- |
+| mlp outputs, 12 nodes | -0.024 | 0.974 |
+| attention outputs, 12 nodes | 0.970 | 0.921 |
+
+edge timing at batch size 20 on the same cell. relevance patching
+took 3.975 seconds at 4.91 gb peak. the grouped reference took
+16.927 seconds at 5.71 gb peak. that is 4.26 times from one backward
+pass instead of five step passes, plus hooks firing once per batch
+instead of five times. both numbers are single timed runs in fresh
+processes after one warmup. at batch size 5 relevance patching took
+15.590 seconds against a 12.380 second folded grouped median, so the
+win needs the larger batch where launch overhead stops dominating.
+edge scores from relevance patching sit at cosine 0.900 against the
+eap ig reference scores with top one percent overlap 0.734. that gap
+is expected because the estimator itself changes.
+
 where folding loses
 
 at batch size 20 with five ig steps the folded rows hit one hundred

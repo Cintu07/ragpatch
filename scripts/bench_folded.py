@@ -1,10 +1,12 @@
 """benchmark reference eap ig against the folded engine. same examples.
 
-four configs per cell. reference uses the mib codes own attribute
+five configs per cell. reference uses the mib codes own attribute
 function. reference_grouped runs that same function over batches
 grouped by token length with no folding, which isolates the grouping
-effect. folded_sequential uses the folded engine with plain batches.
-folded_grouped adds grouping by token length on top of folding.
+effect. relp runs the relevance patching variant with grouped
+batches and one backward pass. folded_sequential uses the folded
+engine with plain batches. folded_grouped adds grouping by token
+length on top of folding.
 
 run with no only flag to do every config in one process. that mode is
 handy for a quick parity check. allocator state carries between
@@ -28,9 +30,14 @@ import torch
 
 from ragpatch.batching import batch_stats, length_grouped_batches, sequential_batches
 from ragpatch.bench import BenchResult, measure, save_results
-from ragpatch.mib_engine import attribute_eap_ig_folded, collect_examples, pair_token_lengths
+from ragpatch.mib_engine import (
+    attribute_eap_ig_folded,
+    attribute_relp,
+    collect_examples,
+    pair_token_lengths,
+)
 
-CONFIGS = ("reference", "reference_grouped", "folded_sequential", "folded_grouped")
+CONFIGS = ("reference", "reference_grouped", "relp", "folded_sequential", "folded_grouped")
 
 
 def parity_metrics(reference: torch.Tensor, candidate: torch.Tensor) -> dict:
@@ -149,6 +156,21 @@ def make_runner(name, model, graph, dataset, metric, examples, args):
             return graph.scores.clone(), stats_dict
 
         return run_reference
+
+    if name == "relp":
+
+        def run_relp():
+            stats = attribute_relp(
+                model,
+                graph,
+                examples,
+                metric,
+                batch_size=args.batch_size,
+                grouped=True,
+            )
+            return graph.scores.clone(), stats
+
+        return run_relp
 
     grouped = name == "folded_grouped"
 

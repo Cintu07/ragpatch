@@ -1,0 +1,42 @@
+{
+  "hardware": {
+    "python": "3.12.10",
+    "platform": "Windows-11-10.0.26300-SP0",
+    "torch": "2.11.0+cu128",
+    "cuda_available": true,
+    "cuda": "12.8",
+    "device_name": "NVIDIA GeForce RTX 5060 Laptop GPU",
+    "device_total_vram_bytes": 8546484224,
+    "compute_capability": "12.0"
+  },
+  "results": [
+    {
+      "name": "relp",
+      "wall_s": 3.974568599835038,
+      "device": "cuda",
+      "peak_vram_bytes": 4906662400,
+      "extra": {}
+    }
+  ],
+  "extra": {
+    "model": "gpt2",
+    "task": "ioi",
+    "split": "train",
+    "num_examples": 100,
+    "batch_size": 20,
+    "ig_steps": 5,
+    "max_rows": null,
+    "config": "relp",
+    "batch_stats": {
+      "n_examples": 100,
+      "n_batches": 5,
+      "ragged_tokens": 1735,
+      "padded_tokens": 1840,
+      "padding_waste_fraction": 0.057065217391304324,
+      "grouped": true,
+      "steps": 1,
+      "batch_size": 20,
+      "method": "relp"
+    }
+  }
+}

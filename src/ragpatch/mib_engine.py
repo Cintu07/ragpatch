@@ -218,3 +218,80 @@ def attribute_eap_ig_folded(
         "max_rows": max_rows,
         "caps_used": caps_used,
     }
+
+
+def attribute_relp(
+    model,
+    graph,
+    examples,
+    metric,
+    batch_size: int = 20,
+    grouped: bool = True,
+    max_tokens: int | None = None,
+):
+    """relevance patching edge scores with one backward pass.
+
+    capture passes build the clean minus corrupt activation difference
+    exactly like the folded engine. one clean backward pass then runs
+    under the lrp detach tricks from relp.py, so the backward hooks
+    accumulate propagation coefficients instead of plain gradients.
+    linear layers keep the zero rule, which matches gradient times
+    input, so the only changes sit in the norm, activation, and
+    attention rules.
+
+    scaling matches the folded engine with steps set to one. the
+    metric mean over the batch sets the gradient scale and the final
+    division goes by the example count only.
+    """
+    from eap.utils import make_hooks_and_matrices, tokenize_plus
+
+    from .relp import relp_hooks
+
+    lengths = pair_token_lengths(model, examples)
+    batches = make_batches(lengths, batch_size, grouped, max_tokens=max_tokens)
+    stats = batch_stats(lengths, batches)
+
+    device = model.cfg.device
+    scores = torch.zeros((graph.n_forward, graph.n_backward), device=device, dtype=model.cfg.dtype)
+
+    for batch_idx in batches:
+        batch_size_now = len(batch_idx)
+        clean = [examples[i][0] for i in batch_idx]
+        corrupted = [examples[i][1] for i in batch_idx]
+        labels = [examples[i][2] for i in batch_idx]
+
+        clean_tokens, attention_mask, input_lengths, n_pos = tokenize_plus(model, clean)
+        corrupted_tokens, _, _, n_pos_corrupted = tokenize_plus(model, corrupted)
+        if n_pos != n_pos_corrupted:
+            raise ValueError("clean and corrupted lengths must match")
+
+        hooks, activation_difference = make_hooks_and_matrices(
+            model, graph, batch_size_now, n_pos, scores
+        )
+        fwd_hooks_corrupted, fwd_hooks_clean, bwd_hooks = hooks
+
+        with torch.inference_mode():
+            with model.hooks(fwd_hooks=fwd_hooks_corrupted):
+                model(corrupted_tokens, attention_mask=attention_mask)
+            with model.hooks(fwd_hooks=fwd_hooks_clean):
+                clean_logits = model(clean_tokens, attention_mask=attention_mask)
+
+        with relp_hooks(model), model.hooks(bwd_hooks=bwd_hooks):
+            logits = model(clean_tokens, attention_mask=attention_mask)
+            metric_value = metric(logits, clean_logits, input_lengths, labels)
+            metric_value.backward()
+
+    scores /= len(examples)
+    graph.scores[:] = scores.to(graph.scores.device)
+
+    return {
+        "n_examples": stats.n_examples,
+        "n_batches": stats.n_batches,
+        "ragged_tokens": stats.ragged_tokens,
+        "padded_tokens": stats.padded_tokens,
+        "padding_waste_fraction": stats.padding_waste_fraction,
+        "grouped": grouped,
+        "steps": 1,
+        "batch_size": batch_size,
+        "method": "relp",
+    }

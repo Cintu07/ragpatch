@@ -1,8 +1,8 @@
 """plot wall time per config from the benchmark cell json files.
 
 reads every results/benchmark_*.json that the driver wrote and draws
-grouped bars for reference, reference grouped, folded sequential,
-and folded grouped when those keys exist in a cell file.
+grouped bars for reference, reference grouped, relp, folded
+sequential, and folded grouped when those keys exist in a cell file.
 the grouped folded bar is the product. the sequential folded bar is
 kept in because its collapse at high row counts is a real finding on
 this card and the report covers it.
@@ -33,6 +33,7 @@ def main() -> None:
     series = {
         "reference": [],
         "reference_grouped": [],
+        "relp": [],
         "folded_sequential": [],
         "folded_grouped": [],
     }
@@ -49,13 +50,14 @@ def main() -> None:
             series[name].append(info.get("wall_s"))
 
     fig, ax = plt.subplots(figsize=(8, 4.5))
-    width = 0.18
+    width = 0.15
     x = range(len(labels))
     offsets = {
-        "reference": -1.5 * width,
-        "reference_grouped": -0.5 * width,
-        "folded_sequential": 0.5 * width,
-        "folded_grouped": 1.5 * width,
+        "reference": -2 * width,
+        "reference_grouped": -width,
+        "relp": 0.0,
+        "folded_sequential": width,
+        "folded_grouped": 2 * width,
     }
     for name, values in series.items():
         pairs = [(i + offsets[name], v) for i, v in zip(x, values, strict=True) if v is not None]
