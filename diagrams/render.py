@@ -413,17 +413,9 @@ def relp_layers(theme: style.Theme, model: str = "gpt2", task: str = "ioi") -> N
         for c in ("mlp_out", "attn_out")
         for m in classes[c]["robust"]["atp"]
     )
+    top = int(mlp["top_node"].split(".")[1])
     if relp_wins:
         title = "relevance patching fixes the node attribution patching gets wrong"
-        top = int(mlp["top_node"].split(".")[1])
-        axes[0].annotate(
-            f"mlp{top}. plain gradients miss the\nlargest effect in the model",
-            xy=(top, norm(mlp["atp_scores"])[top]),
-            xytext=(top + 2.2, -0.62),
-            fontsize=9.5,
-            color=theme.ink,
-            arrowprops={"arrowstyle": "-|>", "color": theme.muted, "lw": 1},
-        )
     elif relp_loses:
         title = "relevance patching trails plain gradients on this task"
     else:
@@ -434,9 +426,9 @@ def relp_layers(theme: style.Theme, model: str = "gpt2", task: str = "ioi") -> N
     style.frame(
         fig,
         title,
-        f"{model} {task}, 100 examples. mlp pearson with the largest node removed: "
-        f"attribution {r['atp']['pearson_noising_without_top']:.2f}, "
-        f"relevance {r['relp']['pearson_noising_without_top']:.2f}",
+        f"{model} {task}, 100 examples. the largest mlp node is mlp{top}. without it, mlp "
+        f"pearson is {r['atp']['pearson_noising_without_top']:.2f} for attribution and "
+        f"{r['relp']['pearson_noising_without_top']:.2f} for relevance patching",
         f"source  results/relp_validation_{model}_{task}.json    "
         "exact target patches corrupt activations "
         "into the clean run, matching where both estimators take their gradient",

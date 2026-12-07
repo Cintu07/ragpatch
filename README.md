@@ -83,7 +83,7 @@ python diagrams/render.py
 
 1. the deferred engine, exact against the reference on every cell and in float64 on tiny models
 2. benchmarks on four model and task cells with three repeats each, plus a step by step ablation
-3. relevance patching checked against exact patching on three cells. it gets mlp0 right on gpt2 ioi and is worse than plain gradients on gpt2 mcqa
+3. relevance patching checked against exact patching on three cells. it gets mlp0 right on both ioi cells, is worse than plain gradients on gpt2 mcqa, and is ahead on attention outputs only on qwen2.5 ioi
 4. circuits for the three valid leaderboard pairs on huggingface, submitted to the mib queue under the method name ragpatch
 
 ### open

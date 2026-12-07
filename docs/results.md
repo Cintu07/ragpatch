@@ -227,6 +227,24 @@ miss mlp0 here, and relevance patching also orders the remaining
 layers worse. so the mlp0 fix from ioi does not carry over to a
 second task on the same model.
 
+qwen2.5 ioi, 100 examples, 24 nodes per class, exact patching at
+batch 10. the first attempt at batch 20 ran out of memory near the end.
+
+| outputs | method | pearson | spearman | pearson without top node |
+| --- | --- | --- | --- | --- |
+| mlp | attribution patching | 0.339 | 0.850 | 0.978 |
+| mlp | relevance patching | 0.780 | 0.610 | 0.942 |
+| attention | attribution patching | 0.844 | 0.757 | 0.916 |
+| attention | relevance patching | 0.896 | 0.857 | 0.939 |
+
+the mlp pattern from gpt2 ioi shows up again. mlp0 has an exact effect
+of 10.13 against 2.38 for the next largest, mlp15. relevance patching gets it
+right and plain gradients do not, and with mlp0 removed plain
+gradients are ahead on mlp outputs. on attention outputs relevance
+patching is ahead on all three measures, the first cell where that
+happens. across three cells it is a mixed result, not a better
+estimator.
+
 
 at batch size 20 on gpt2 ioi, relevance patching took 3.975 s with a
 4.91 gb peak and the grouped reference took 16.927 s with 5.71 gb. this
