@@ -63,6 +63,20 @@ gpt2 small on mcqa, ten row cap
 | folded, sequential batches | 22.631 s | 4.74 gb | 1.12 |
 | folded, grouped batches | 21.564 s | 4.74 gb | 1.17 |
 
+qwen2.5 on mcqa, auto row cap
+
+| config | wall time | peak vram | speedup |
+| --- | --- | --- | --- |
+| reference | 52.924 s | 5.22 gb | 1.00 |
+| folded, sequential batches | 76.996 s | 5.34 gb | 0.69 |
+| folded, grouped batches | 48.355 s | 5.34 gb | 1.09 |
+
+this cell exists for a validity reason. the mib leaderboard validator
+only accepts mcqa on qwen2.5, gemma2, or llama3. mcqa on gpt2 is not
+a valid pair, so the gpt2 mcqa circuit above cannot count toward an
+entry on its own. the upload script filters to the valid pairs. those
+are ioi on gpt2, ioi on qwen2.5, and mcqa on qwen2.5.
+
 parity on gpt2 cells is exact in fp32. largest absolute difference
 under 6e-08 on mcqa and 2.4e-07 on ioi. cosine similarity is 1.0 to
 six decimal places and top one percent edge overlap is 1.000 on both
@@ -105,6 +119,6 @@ those launches and grouped batches keep the allocator calm at high
 memory pressure. peak vram roughly triples. on cards with more room
 the row cap can go up and the folded path should pull further ahead.
 on this card the honest claim is 2.16 times on the primary cell at
-exact parity, with the memory cost printed next to it. the qwen and
-mcqa cells give 1.20 and 1.17 times at lower row caps, which is the
-same trade with the memory volume turned up.
+exact parity, with the memory cost printed next to it. the other cells
+give 1.20, 1.17, and 1.09 times at lower row caps, which is the same
+trade with the memory volume turned up.

@@ -1,93 +1,80 @@
-ragpatch
+# ragpatch
 
-this repo tries to make edge attribution patching run faster on the mib
-benchmark without changing the scores. the reference code lives in the
-mib circuit track repo and it does the ig part with a python loop. each
-step runs its own forward pass plus a backward pass to get the gradients
-for that one step of the interpolation path. it also pads every
-batch out to the longest example in that batch. both habits waste time.
-small batches with mixed lengths hurt most.
+fast edge attribution patching for the mib benchmark. the scores match the reference method and the wall time drops on the cells measured here.
 
-the code here keeps the same math and changes how the work is grouped.
-examples of similar length go in the same batch. ig steps get folded
-into the batch axis so one forward pass plus one backward pass cover all
-steps at once, no matter how many steps the run asks for. there are tests that compare the folded scores with the
-loop scores on plain tensors. run them before you trust any timing.
+## what it does
 
-running the tests
+the mib circuit track locates the model components that matter for a task. the reference method, eap ig, runs one forward pass plus one backward pass per interpolation step and pads every batch to its longest prompt. this repo keeps the same scoring math. only the grouping changes. prompts of similar length share a batch. interpolation steps fold into the batch axis so one large pass replaces many small ones. a row cap picked from card size and model shape keeps backward memory inside the card. folded scores get checked against the reference scores before any timing is reported.
 
-from the repo root in powershell it is just this.
+## results
 
+all cells used 100 train examples, batch size 5, and five ig steps on an rtx 5060 laptop with 8 gb of vram. each config ran in a fresh process after one warmup pass.
+
+| model | task | reference | ragpatch grouped | speedup | peak memory grouped |
+| --- | --- | --- | --- | --- | --- |
+| gpt2 small | ioi | 24.951 s | 11.567 s | 2.16 times | 6.79 gb |
+| qwen2.5 0.5b | ioi | 34.273 s | 28.629 s | 1.20 times | 5.80 gb |
+| gpt2 small | mcqa | 25.307 s | 21.564 s | 1.17 times | 4.74 gb |
+| qwen2.5 0.5b | mcqa | 52.924 s | 48.355 s | 1.09 times | 5.34 gb |
+
+parity on the fp32 gpt2 cells is exact to float noise, with cosine similarity 1.0 and complete overlap of the top edges. qwen runs in bf16, so parity there sits at bf16 rounding scale with cosine similarity 0.99994. peak memory rises where folding wins. full tables plus token counts live in [docs/results.md](docs/results.md). the losing cases live there too.
+
+![wall time per config on the four measured cells](results/speedup.png)
+
+## how it works
+
+1. grouping by length. batch stats count padded tokens against true tokens so the saving stays measurable instead of guessed.
+2. folding steps into rows. each example appears once per step in a single large batch. the metric gets summed per row and divided by the batch size alone, which keeps the reference scale exact.
+3. capping rows per batch. backward activations grow with rows times positions times layers times width. the cap comes from card size plus model shape, so a 24 layer model lands near ten rows where gpt2 on ioi allows twenty five.
+
+## run it
+
+### tests
+
+```powershell
 python -m pytest tests -q
+python scripts/run_baseline.py --selftest
+```
 
-there are tests for the batching code and tests for the score parity.
-they run on cpu and they finish in a few seconds. no model downloads.
+the tests cover batching coverage, score parity, chunk planning plus randomised property checks. they run on cpu with no downloads.
 
-running the real baseline
+### gpu setup
 
-the gpu setup is in docs/env_setup.md. it makes a python 3.12 venv and
-installs a cuda torch build for the rtx 5060 in this machine. after
-that the baseline command looks like this.
+setup steps for windows with the rtx 5060 live in [docs/env_setup.md](docs/env_setup.md). in short it builds a python 3.12 venv and installs a cuda 12.8 torch build plus the mib extras. transformerlens stays pinned at 3.9.0 because the 4.x line removed the class that mib and eap ig import.
 
+### baseline and benchmark
+
+```powershell
 python scripts/run_baseline.py --model gpt2 --task ioi --method EAP-IG-inputs --num-examples 100
+python scripts/run_bench_cell.py --model gpt2 --task ioi --num-examples 100 --batch-size 5 --ig-steps 5
+```
 
-the first targets are gpt2 small plus qwen2.5 0.5b because both fit in
-8 gb of vram with room to spare. gemma2 2b comes later. the script times
-the reference code as it ships today. it writes the numbers to the
-results folder with the gpu name plus the torch version next to them. that
-table is the baseline. every speedup claim after it is a ratio of two
-measured runs on the same machine.
+the baseline script times the reference code exactly as shipped. the cell driver runs each config in a fresh process because timings inside one long process drifted with allocator state between configs. the chart rebuilds from those files.
 
-measured result on this machine
+```powershell
+python scripts/make_plot.py
+```
 
-gpt2 small on ioi with 100 train examples, batch size 5, five ig steps.
-the reference code took 24.951 seconds. the folded engine with grouped
-batches took 11.567 seconds. that is a 2.16 times speedup at the same
-scores. cosine similarity between the two score matrices is 1.0 to six
-decimal places. the largest absolute difference is 2.4e-07. peak vram
-went up from 2.3 gb to 6.8 gb. folding trades memory for launch overhead
-and on an 8 gb card that trade has a limit. at batch size 20 the folded
-version spills past vram and loses badly. two more cells ran at lower
-row caps. qwen2.5 on ioi gave 1.20 times and gpt2 on mcqa gave 1.17
-times at the same settings. the full tables are in docs/results.md.
+## layout
 
-what is in here
+1. `src/raggedpatch/batching.py` groups examples by length and counts padding waste.
+2. `src/raggedpatch/ig.py` folds steps into batch rows and plans chunks under a row cap.
+3. `src/raggedpatch/scoring.py` holds the loop version and the folded version for parity checks.
+4. `src/raggedpatch/mib_engine.py` runs folded eap ig on real mib hooks.
+5. `src/raggedpatch/bench.py` times runs and records peak vram with hardware notes.
+6. `scripts/run_baseline.py` times the reference path or runs the cpu self test.
+7. `scripts/bench_folded.py` and `scripts/run_bench_cell.py` produce the cell tables.
+8. `scripts/upload_circuits.py` pushes valid circuit folders to huggingface.
+9. `docs/results.md` carries the measured tables. `docs/env_setup.md` and `docs/launch.md` cover setup plus publishing.
 
-1. src/raggedpatch/batching.py groups examples by length. it counts
-   padded tokens against true tokens.
-2. src/raggedpatch/ig.py folds ig steps into a bigger batch and plans
-   chunks so a small gpu does not run out of memory.
-3. src/raggedpatch/scoring.py has the loop version and the folded
-   version side by side for the parity check.
-4. src/raggedpatch/bench.py times a function and records peak vram.
-5. src/raggedpatch/mib_engine.py runs folded eap ig on real mib hooks
-   with optional grouping by length.
-6. scripts/run_baseline.py runs the cpu self test or times the real
-   mib reference path.
-7. scripts/run_bench_cell.py benchmarks one model and task pair with a
-   fresh process per config. scripts/make_plot.py draws the bar chart
-   from the cell json files.
-8. docs/env_setup.md has the gpu setup steps and the exact commands.
-9. docs/results.md has the measured tables. docs/launch.md lists what
-   to publish once the numbers exist.
+## limits
 
-status
+this is a speed result. it is not a circuit quality record. the circuits match eap ig by construction, so quality claims stop at parity. speed claims stop at the machine measured here. folding loses at batch size 20 where rows spill past vram. folding without grouping also collapses near the memory limit on some cells because shape churn fragments the allocator. the results doc measures those cases and prints them.
 
-1. done. the core library and the cpu tests pass.
-2. done. mib and the eap ig code are cloned under third_party.
-3. done. the gpu baseline on this machine. it is in the results folder.
-4. done. the folded path wired into the real model hooks. parity
-   against the reference is exact to float noise on every cell run.
-5. done. circuits saved in leaderboard layout under
-   results/bench_circuits. uploading them to huggingface needs a token
-   from the repo owner. that login is the one step left.
-6. done. the writeup draft is docs/results.md.
+## circuits
 
-two rules govern the work here. the folded scores have to match the
-loop scores before any timing gets quoted. a result gets reported only
-when the hardware plus the settings sit next to it in the same file.
-where folding loses, mostly at very small batch sizes, the notes say so.
+grouped circuits for the valid leaderboard pairs sit on huggingface under pa1nz/ragpatch-circuits in the importances/json tree, uploaded with scripts/upload_circuits.py from this repo. the pairs are ioi on gpt2, ioi on qwen2.5, and mcqa on qwen2.5. a submission for those pairs is in the mib queue under the method name ragpatch.
 
-the mib paper is arxiv 2504.13151. the reference code is the mib
-circuit track repo by hannamw with the eap ig repo next to it. this
-repo uses apache 2.0 too, since the reference code does.
+## references
+
+the benchmark paper is arxiv 2504.13151. the reference code is the mib circuit track repo by hannamw with the eap ig repo next to it, and the third_party checkouts stay out of git. this repo uses the apache 2.0 license too, since the reference implementation carries the same license and this work builds directly on it.

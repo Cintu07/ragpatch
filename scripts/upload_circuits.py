@@ -15,12 +15,16 @@ from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 
+# the leaderboard validator only accepts these task and model pairs.
+# mcqa on gpt2 is measured in the github repo but is not a valid pair.
+VALID_COMBOS = {"ioi_gpt2", "ioi_qwen2.5", "mcqa_qwen2.5"}
+
 README_TEXT = """ragpatch circuits
 
 eap ig circuits from the folded engine in the ragpatch repo.
 grouped batches by token length. ig steps folded into the batch axis.
 cells included here are ioi on gpt2 small, ioi on qwen2.5 0.5b, and
-mcqa on gpt2 small. each cell used 100 train examples at batch size
+mcqa on qwen2.5 0.5b. each cell used 100 train examples at batch size
 five with five ig steps. timing and parity tables live in the github
 repo under docs/results.md. code lives at
 https://github.com/Cintu07/ragpatch
@@ -42,7 +46,7 @@ def main() -> None:
     username = whoami()["name"]
     repo_id = args.repo_id or f"{username}/ragpatch-circuits"
     folder = Path(args.folder)
-    files = sorted(folder.rglob("importances.json"))
+    files = sorted(f for f in folder.rglob("importances.json") if f.parent.name in VALID_COMBOS)
     if not files:
         raise SystemExit(f"no importances.json files under {folder}")
     for f in files:
@@ -54,12 +58,13 @@ def main() -> None:
 
     api = HfApi()
     api.create_repo(repo_id=repo_id, repo_type="model", private=False, exist_ok=True)
-    api.upload_folder(
-        folder_path=str(folder),
-        repo_id=repo_id,
-        repo_type="model",
-        path_in_repo="importances/json",
-    )
+    for combo in sorted(VALID_COMBOS):
+        api.upload_folder(
+            folder_path=str(folder / combo),
+            repo_id=repo_id,
+            repo_type="model",
+            path_in_repo=f"importances/json/{combo}",
+        )
     api.upload_file(
         path_or_fileobj=io.BytesIO(README_TEXT.encode("utf-8")),
         path_in_repo="README.md",

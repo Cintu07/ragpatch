@@ -1,0 +1,142 @@
+{
+  "hardware": {
+    "python": "3.12.10",
+    "platform": "Windows-11-10.0.26300-SP0",
+    "torch": "2.11.0+cu128",
+    "cuda_available": true,
+    "cuda": "12.8",
+    "device_name": "NVIDIA GeForce RTX 5060 Laptop GPU",
+    "device_total_vram_bytes": 8546484224,
+    "compute_capability": "12.0"
+  },
+  "results": [
+    {
+      "name": "reference",
+      "wall_s": 52.92395920003764,
+      "device": "cuda",
+      "peak_vram_bytes": 5221898240,
+      "extra": {}
+    },
+    {
+      "name": "folded_sequential",
+      "wall_s": 76.99623670009896,
+      "device": "cuda",
+      "peak_vram_bytes": 5342749696,
+      "extra": {}
+    },
+    {
+      "name": "folded_grouped",
+      "wall_s": 48.355213599978015,
+      "device": "cuda",
+      "peak_vram_bytes": 5342749696,
+      "extra": {}
+    }
+  ],
+  "extra": {
+    "model": "qwen2.5",
+    "task": "mcqa",
+    "split": "train",
+    "num_examples": 100,
+    "batch_size": 5,
+    "ig_steps": 5,
+    "max_rows": null,
+    "configs": {
+      "reference": {
+        "wall_s": 52.92395920003764,
+        "peak_vram_bytes": 5221898240
+      },
+      "folded_sequential": {
+        "wall_s": 76.99623670009896,
+        "peak_vram_bytes": 5342749696,
+        "speedup_vs_reference": 0.6873577393941596,
+        "parity_vs_reference": {
+          "max_abs_err": 0.009765625,
+          "mean_abs_err": 6.186362952576019e-06,
+          "rel_l2_err": 0.009832193412674307,
+          "cosine_similarity": 0.9999764561653137,
+          "top1pct_abs_overlap": 0.9914186108876374,
+          "n_edges_scored": 372913
+        },
+        "batch_stats": {
+          "n_examples": 100,
+          "n_batches": 20,
+          "ragged_tokens": 3204,
+          "padded_tokens": 3400,
+          "padding_waste_fraction": 0.057647058823529385,
+          "grouped": false,
+          "steps": 5,
+          "batch_size": 5,
+          "max_rows": null,
+          "caps_used": [
+            5,
+            5,
+            5,
+            5,
+            5,
+            5,
+            5,
+            5,
+            5,
+            5,
+            5,
+            5,
+            5,
+            5,
+            5,
+            5,
+            5,
+            5,
+            5,
+            5
+          ]
+        }
+      },
+      "folded_grouped": {
+        "wall_s": 48.355213599978015,
+        "peak_vram_bytes": 5342749696,
+        "speedup_vs_reference": 1.0944829990382197,
+        "parity_vs_reference": {
+          "max_abs_err": 0.0234375,
+          "mean_abs_err": 7.822141014912631e-06,
+          "rel_l2_err": 0.01507599743452675,
+          "cosine_similarity": 0.9999147057533264,
+          "top1pct_abs_overlap": 0.9906141056583534,
+          "n_edges_scored": 372913
+        },
+        "batch_stats": {
+          "n_examples": 100,
+          "n_batches": 20,
+          "ragged_tokens": 3204,
+          "padded_tokens": 3225,
+          "padding_waste_fraction": 0.006511627906976791,
+          "grouped": true,
+          "steps": 5,
+          "batch_size": 5,
+          "max_rows": null,
+          "caps_used": [
+            5,
+            5,
+            5,
+            5,
+            5,
+            5,
+            5,
+            5,
+            5,
+            5,
+            5,
+            5,
+            5,
+            5,
+            5,
+            5,
+            5,
+            5,
+            5,
+            5
+          ]
+        }
+      }
+    }
+  }
+}
