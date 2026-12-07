@@ -1,0 +1,231 @@
+  <header class="head">
+    <div class="doc">RG2A-03-BLOCK I-(1)</div>
+    <div class="title">RAGPATCH OPERATIONS HANDBOOK</div>
+    <div class="part">SYSTEMS DATA</div>
+    <div class="rule"></div>
+  </header>
+
+  <div class="tab">DAE</div>
+
+  <div class="opener">
+    SECTION 2 &nbsp;&nbsp;&middot;&nbsp;&nbsp; SUBSECTION 2.2<br>
+    DEFERRED ATTRIBUTION ENGINE
+  </div>
+
+  <section class="para">
+    <div class="num">2.2.1</div>
+    <div>
+      <h2>INTRODUCTION.</h2>
+      <p>The deferred attribution engine (DAE) replaces the folded engine of subsection 2.1. It computes the same EAP-IG edge scores as the reference to @@G_ERR@@ and runs @@G_X@@ times faster on GPT-2 IOI. The engine moves scoring out of the backward pass and runs the model without the per head copies the reference needs <span class="nowrap">(figure 2.2-1)</span>.</p>
+    </div>
+  </section>
+
+  <figure>
+    <svg viewBox="0 0 180 70" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Functional diagram of the deferred attribution engine: host side probe pass and token budget, GPU side capture passes, interpolation pass, backward hooks into a gradient buffer, and one contraction into the score matrix.">
+      <!-- host panel -->
+      <rect class="panel" x="1.5" y="2.5" width="42" height="65"/>
+      <text class="lbl-s" x="3.4" y="5.6">HOST, PYTHON 3.12</text>
+
+      <path class="box" d="M11.5,10 L11.5,20.6 A9,1.8 0 0 0 29.5,20.6 L29.5,10"/>
+      <ellipse class="box" cx="20.5" cy="10" rx="9" ry="1.8"/>
+      <text class="lbl-b" x="20.5" y="15.8" text-anchor="middle">MIB IOI</text>
+      <text class="lbl-s" x="20.5" y="18.7" text-anchor="middle">100 PAIRS, HF HUB</text>
+      <line class="wa" x1="20.5" y1="22.6" x2="20.5" y2="27.6"/>
+
+      <rect class="box" x="6" y="28" width="29" height="14"/>
+      <text class="lbl" x="20.5" y="32.6" text-anchor="middle">PROBE PASS</text>
+      <text class="lbl-s" x="20.5" y="35.8" text-anchor="middle">4 LONGEST PAIRS</text>
+      <text class="lbl-s" x="20.5" y="38.4" text-anchor="middle">@@G_MBT@@ MB PER TOKEN</text>
+      <line class="wa" x1="20.5" y1="42" x2="20.5" y2="48.6"/>
+
+      <rect class="box" x="6" y="49" width="29" height="14"/>
+      <text class="lbl" x="20.5" y="53.6" text-anchor="middle">TOKEN BUDGET</text>
+      <text class="lbl-s" x="20.5" y="56.8" text-anchor="middle">0.8 x FREE MEMORY</text>
+      <text class="lbl-s" x="20.5" y="59.4" text-anchor="middle">@@G_PASSES@@ PASSES, EVEN SIZE</text>
+
+      <!-- gpu panel -->
+      <rect class="panel" x="47.5" y="2.5" width="130.5" height="51"/>
+      <text class="lbl-s" x="49.4" y="5.6">GPU, RTX 5060 LAPTOP, 8 GB</text>
+
+      <rect class="box" x="52" y="9" width="33" height="17"/>
+      <text class="lbl" x="68.5" y="13.4" text-anchor="middle">CAPTURE PASSES</text>
+      <text class="lbl-s" x="68.5" y="16.6" text-anchor="middle">CORRUPT, CLEAN, NO GRAD</text>
+      <text class="lbl-s" x="68.5" y="19.2" text-anchor="middle">FUSED ATTENTION OUTPUT</text>
+      <text class="lbl-s" x="68.5" y="21.8" text-anchor="middle">HEADS FROM Z x W_O</text>
+
+      <rect class="box" x="52" y="31" width="33" height="15"/>
+      <text class="lbl" x="68.5" y="35.6" text-anchor="middle">ACT DIFF</text>
+      <text class="lbl-s" x="68.5" y="38.8" text-anchor="middle">CORRUPT MINUS CLEAN</text>
+      <text class="lbl-s" x="68.5" y="41.4" text-anchor="middle">157 NODES x 768</text>
+
+      <rect class="box" x="95" y="9" width="35" height="17"/>
+      <text class="lbl" x="112.5" y="13.4" text-anchor="middle">INTERPOLATION PASS</text>
+      <text class="lbl-s" x="112.5" y="16.6" text-anchor="middle">ALL 5 STEPS AT ONCE</text>
+      <text class="lbl-s" x="112.5" y="19.2" text-anchor="middle">NO PER HEAD COPIES</text>
+      <text class="lbl-s" x="112.5" y="21.8" text-anchor="middle">WEIGHTS FROZEN</text>
+
+      <rect class="box" x="95" y="31" width="35" height="15"/>
+      <text class="lbl" x="112.5" y="35.6" text-anchor="middle">BACKWARD HOOKS (49)</text>
+      <text class="lbl-s" x="112.5" y="38.8" text-anchor="middle">Q, K, V: GRAD x W, NORM</text>
+      <text class="lbl-s" x="112.5" y="41.4" text-anchor="middle">SUM OVER STEPS</text>
+
+      <rect class="box" x="140" y="9" width="34" height="17"/>
+      <text class="lbl" x="157" y="13.4" text-anchor="middle">GRADIENT BUFFER G</text>
+      <text class="lbl-s" x="157" y="16.6" text-anchor="middle">PAIRS x POS x 445</text>
+      <text class="lbl-s" x="157" y="19.2" text-anchor="middle">x 768, FP32</text>
+      <text class="lbl-s" x="157" y="21.8" text-anchor="middle">ONE PER PASS</text>
+
+      <rect class="box" x="140" y="31" width="34" height="15"/>
+      <text class="lbl" x="157" y="35.6" text-anchor="middle">ONE CONTRACTION</text>
+      <text class="lbl-s" x="157" y="38.8" text-anchor="middle">ACT DIFF x G, 157 x 445</text>
+      <text class="lbl-s" x="157" y="41.4" text-anchor="middle">CAUSAL MASK AT END</text>
+
+      <!-- wires -->
+      <line class="wa" x1="68.5" y1="26" x2="68.5" y2="30.6"/>
+      <line class="wa" x1="85" y1="17.5" x2="94.6" y2="17.5"/>
+      <text class="lbl-s" x="86" y="16.7">EMBED</text>
+      <line class="wa" x1="112.5" y1="26" x2="112.5" y2="30.6"/>
+      <polyline class="wa" points="130,38.5 136.2,38.5 136.2,17.5 139.6,17.5"/>
+      <text class="lbl-s" x="130.6" y="37.7">GRAD</text>
+      <line class="wa" x1="157" y1="26" x2="157" y2="30.6"/>
+      <polyline class="wa" points="68.5,46 68.5,50 165,50 165,46.4"/>
+      <text class="lbl-s" x="112.5" y="49.2" text-anchor="middle">ACT DIFF, READ ONCE PER PASS</text>
+      <polyline class="wa" points="35,56 45.6,56 45.6,17.5 51.6,17.5"/>
+      <text class="lbl-s" x="35.8" y="55.2">PASSES</text>
+      <polyline class="wa" points="174,38.5 176.6,38.5 176.6,64.5 161.4,64.5"/>
+      <text class="lbl-s" x="163" y="63.7">EDGE SCORES</text>
+
+      <!-- output drum -->
+      <path class="box" d="M137,58 L137,65.5 A12,1.8 0 0 0 161,65.5 L161,58"/>
+      <ellipse class="box" cx="149" cy="58" rx="12" ry="1.8"/>
+      <text class="lbl-b" x="149" y="62.4" text-anchor="middle">IMPORTANCES</text>
+      <text class="lbl-s" x="149" y="65" text-anchor="middle">JSON, MIB FORMAT</text>
+
+      <text class="code" x="178.6" y="69.4" text-anchor="end">DAE-601A</text>
+    </svg>
+    <figcaption><span class="n">Figure 2.2-1.</span>Deferred Attribution Engine Functional Diagram</figcaption>
+  </figure>
+
+  <section class="para" style="margin-top:2mm">
+    <div class="num">2.2.2</div>
+    <div>
+      <h2>FUNCTIONAL DESCRIPTION.</h2>
+      <p>The activation difference is the same at every IG step, so the hooks only add step summed gradients into G and one contraction scores every edge: <span class="nowrap">S = &Sigma;<sub>PAIRS</sub> &Delta;A &middot; &Sigma;<sub>K</sub> &nabla;M<sub>K</sub></span>. The reference repeats that contraction in 49 hooks at every step.</p>
+    </div>
+  </section>
+
+  <section class="para">
+    <div class="changebar" style="top:0.4mm; height:6.6mm"></div>
+    <div class="num">2.2.2.1</div>
+    <div>
+      <h3>Head Input Gradient.</h3>
+      <p class="flush">An edge into head H needs the gradient at its own copy of the residual. The DAE rebuilds it from the query gradient through the folded norm, <span class="nowrap">&nabla;X<sub>H</sub> = N<sup>T</sup>(&nabla;Q<sub>H</sub> &middot; W<sub>Q,H</sub><sup>T</sup>)</span>, so the model never makes the copies (figure 2.2-2).</p>
+    </div>
+  </section>
+
+  <figure>
+    <svg viewBox="0 0 180 44" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Detail A compares the reference query input, with the residual copied once per head, against the lean input with one copy. Detail B charts median wall time for the reference, the folded engine and the deferred engine.">
+      <!-- DETAIL A -->
+      <text class="lbl-b" x="2" y="3">DETAIL A: QUERY INPUT, ONE LAYER</text>
+
+      <text class="lbl" x="2" y="11.6">REFERENCE</text>
+      <text class="lbl-s" x="2" y="14.2">RESIDUAL x 12 HEADS</text>
+      <g>
+        <rect class="aud" x="30" y="8.4" width="5.2" height="4.6"/><rect class="aud" x="36" y="8.4" width="5.2" height="4.6"/>
+        <rect class="aud" x="42" y="8.4" width="5.2" height="4.6"/><rect class="aud" x="48" y="8.4" width="5.2" height="4.6"/>
+        <rect class="aud" x="54" y="8.4" width="5.2" height="4.6"/><rect class="aud" x="60" y="8.4" width="5.2" height="4.6"/>
+        <rect class="aud" x="66" y="8.4" width="5.2" height="4.6"/><rect class="aud" x="72" y="8.4" width="5.2" height="4.6"/>
+        <rect class="aud" x="78" y="8.4" width="5.2" height="4.6"/><rect class="aud" x="84" y="8.4" width="5.2" height="4.6"/>
+        <rect class="aud" x="90" y="8.4" width="5.2" height="4.6"/><rect class="aud" x="96" y="8.4" width="5.2" height="4.6"/>
+      </g>
+      <text class="lbl-s" x="65.6" y="16.6" text-anchor="middle">12 NORMS, 12 SAVED COPIES, SAME FOR K AND V</text>
+
+      <text class="lbl" x="2" y="24.6">DAE</text>
+      <text class="lbl-s" x="2" y="27.2">ONE RESIDUAL</text>
+      <rect class="vid" x="30" y="21.4" width="5.2" height="4.6"/>
+      <line class="wa" x1="36.4" y1="23.7" x2="44.6" y2="23.7"/>
+      <text class="lbl-s" x="46" y="24.6">GRADIENT AT EACH HEAD REBUILT IN THE HOOK</text>
+      <text class="lbl-s" x="65.6" y="30" text-anchor="middle">1 NORM, 1 SAVED COPY</text>
+
+      <rect class="aud" x="2" y="35.4" width="5" height="2.4"/><text class="lbl-s" x="8.2" y="37.4">COPY HELD FOR THE BACKWARD PASS</text>
+      <rect class="vid" x="2" y="39.2" width="5" height="2.4"/><text class="lbl-s" x="8.2" y="41.2">SHARED RESIDUAL, NO COPY</text>
+
+      <line class="t" x1="108" y1="-0.6" x2="108" y2="43.6"/>
+
+      <!-- DETAIL B -->
+      <text class="lbl-b" x="111" y="3">DETAIL B: WALL TIME, GPT-2 IOI</text>
+      <polyline class="w" points="136,6 136,31 174,31"/>
+      <g class="t">@@AXIS_TICKS@@</g>
+      <g class="lbl-s" text-anchor="middle">@@AXIS_LABELS@@</g>
+      <text class="lbl-s" x="155" y="37.6" text-anchor="middle">SECONDS, MEDIAN OF 3 RUNS, 100 PAIRS</text>
+
+      <text class="lbl-s" x="134.4" y="10.7" text-anchor="end">REFERENCE</text>
+      <rect class="aud" x="136" y="8" width="@@W_REF@@" height="3.8"/>
+      <text class="lbl-s" x="@@X_REF@@" y="10.7">@@G_REF@@</text>
+
+      <text class="lbl-s" x="134.4" y="18.2" text-anchor="end">FAE, 2.1</text>
+      <rect class="grain" x="136" y="15.5" width="@@W_FAE@@" height="3.8"/>
+      <text class="lbl-s" x="@@X_FAE@@" y="18.2">@@G_FAE@@</text>
+
+      <text class="lbl-s" x="134.4" y="25.7" text-anchor="end">DAE</text>
+      <rect class="vid" x="136" y="23" width="@@W_DAE@@" height="3.8"/>
+      <text class="lbl-s" x="@@X_DAE@@" y="25.7">@@G_DAE@@</text>
+
+      <text class="lbl-s" x="111" y="41.4">QWEN2.5 0.5B: @@Q_X_RANGE@@ x ON IOI AND MCQA.</text>
+
+      <text class="code" x="178.6" y="43.4" text-anchor="end">DAE-602A</text>
+    </svg>
+    <figcaption><span class="n">Figure 2.2-2.</span>Lean Query Input and Measured Wall Time</figcaption>
+  </figure>
+
+  <div class="lower">
+    <div>
+      <section class="para">
+        <div class="num">2.2.3</div>
+        <div><h2>PERFORMANCE AND DESIGN DATA.</h2></div>
+      </section>
+      <div class="tcap">Table 2.2-1. DAE Performance Data, GPT-2 Small, MIB IOI</div>
+      <table>
+        <thead><tr><th>Parameter</th><th>Value</th></tr></thead>
+        <tbody>
+          <tr><td>Pairs, reference batch, IG steps</td><td class="v">100, 5, 5</td></tr>
+          <tr><td>Score matrix, forward by backward</td><td class="v">157 x 445</td></tr>
+          <tr><td>Passes, sized from free memory</td><td class="v">@@G_PASSES@@</td></tr>
+          <tr><td>Edge scoring, reference / DAE</td><td class="v">245 hooks / after pass</td></tr>
+          <tr><td>Wall time, reference / DAE</td><td class="v">@@G_REF@@ s / @@G_DAE@@ s</td></tr>
+          <tr><td>Peak memory, reference / DAE</td><td class="v">@@G_REF_GB@@ GB / @@G_DAE_GB@@ GB</td></tr>
+          <tr><td>Score parity, largest abs error</td><td class="v">@@G_ERR_HTML@@</td></tr>
+          <tr><td>Float64 check against reference</td><td class="v">10<sup>-9</sup> relative</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div>
+      <div class="notice">
+        <span class="tag">CAUTION</span>
+        <p>Leave PASS SIZE automatic. Windows keeps part of the card for the desktop. A pass past the free memory pages into system memory and ran more than 20 times slower here, with no error.</p>
+      </div>
+      <div class="card">
+        <div class="bar"><span>BENCHMARK CELL</span><span>OPR</span></div>
+        <ol>
+          <li><span>1</span><span>VENV - activate</span></li>
+          <li><span>2</span><span>PYTEST - run</span></li>
+          <li><span></span><span>&#8730; PASS COUNT - @@N_TESTS@@</span></li>
+          <li><span>3</span><span>RUN_BENCH_CELL - gpt2 ioi</span></li>
+          <li><span>4</span><span>REPEATS - 3, fresh process</span></li>
+          <li><span></span><span>&#8730; PARITY COS - @@G_COS@@</span></li>
+          <li><span>5</span><span>FILL.PY, RENDER.PS1 - run</span></li>
+        </ol>
+      </div>
+    </div>
+  </div>
+
+  <footer class="foot">
+    <div class="rule"></div>
+    <div class="sub">DEFERRED ATTRIBUTION ENGINE</div>
+    <div class="line">
+      <span>Mission <span class="fill" style="width:20mm">&nbsp;</span></span>
+      <span>Basic Date <span class="fill" style="width:30mm">7 December 2026</span></span>
+      <span>Change Date <span class="fill" style="width:30mm">8 December 2026</span></span>
+      <span>Page <span class="fill" style="width:18mm">2.2-1</span></span>
+    </div>
+  </footer>

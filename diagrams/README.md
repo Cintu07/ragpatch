@@ -1,8 +1,8 @@
 # diagrams
 
-two things live here. render.py draws every chart from the json files
-in results. handbook holds a one page systems sheet for the folded
-engine, drawn by hand in svg.
+render.py draws every chart from the json files in results. handbook
+holds one page systems sheets for the engines in the style of a 1969
+operations handbook.
 
 ## charts
 
@@ -12,17 +12,22 @@ python diagrams/render.py
 
 each chart comes out as png and svg in a dark and a light theme under
 results/diagrams. style.py holds the palette, the type scale and the
-title block, so a colour means the same config in every chart. green
-is the folded engine, amber is relevance patching, grey is the
-reference, blue is the reference with grouped batches.
+title block, so a colour means the same engine in every chart. purple
+is the deferred engine, green the older folded engine, amber
+relevance patching, grey the reference and blue the reference with
+batches grouped by length. titles take their numbers from the data,
+so a rerun cannot leave an old claim on a chart.
 
-1. ablation shows what grouping buys and what folding adds on the
-   primary cell, with every repeat drawn as a dot.
-2. cells shows reference against the folded engine on all four cells.
-3. memory plots peak vram against wall time for every run.
-4. relp_layers draws per layer scores against exact patching. it is
-   the chart that shows relevance patching fixing mlp0.
-5. relp_speed compares batch twenty timings on a log scale.
+1. speedup puts every engine side by side on the primary cell, gpt2
+   ioi, with each repeat drawn as a dot.
+2. steps builds the deferred engine up one change at a time from
+   results/v3/ablation_gpt2_ioi.json.
+3. cells shows reference, folded and deferred on all four model and
+   task cells on a log axis, with the cosine against the reference.
+4. memory plots peak vram against wall time for each engine and cell.
+5. relp_layers draws per layer relevance patching scores against
+   exact patching, one chart per cell.
+6. relp_speed compares batch twenty timings on a log scale.
 
 a chart whose input json is missing gets skipped with a printed
 reason.
@@ -30,15 +35,16 @@ reason.
 ## handbook
 
 ```powershell
-pwsh diagrams/handbook/render.ps1 diagrams/handbook/ragpatch-2.1.html
+python diagrams/handbook/fill.py --tests 34
+pwsh diagrams/handbook/render.ps1 diagrams/handbook/ragpatch-3.0.html
 ```
 
-the page follows a 1969 operations handbook systems data page. black
-ink only. render.ps1 drives headless chrome or edge, writes a pdf and
-a png, and exits 3 if the page overflows, because the page clips
-overflow without any warning of its own. every number on it comes from
-results/benchmark_gpt2_ioi.json, mib_engine.py or the eap ig hook
-code, so a new benchmark run means editing the table by hand. routed
-gothic sets the drawing labels and letter gothic sets the checklist,
-and the licence files for both sit in the fonts folder next to the
-page.
+page 2.2 covers the deferred engine. page-3.0.body.html holds it with
+@@name@@ tokens in place of numbers, and fill.py fills them from
+results/v3 and wraps the body in the stylesheet of page 2.1, which
+covers the folded engine. a token left unfilled stops fill.py, so no
+placeholder reaches the page. render.ps1 drives headless chrome or
+edge, writes a pdf and a png, and exits 3 if the page overflows,
+because the page clips overflow without any warning of its own.
+routed gothic sets the drawing labels and letter gothic sets the
+checklist, and the licence files for both sit in the fonts folder.
