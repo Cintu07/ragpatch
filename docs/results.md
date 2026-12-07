@@ -7,18 +7,150 @@ cuda 12.8, transformerlens 3.9.0. the 4.x line of transformerlens
 removed the hooked transformer class that the mib and eap ig code
 import, so the pin matters.
 
-every config runs in its own process through `scripts/run_bench_cell.py`,
-with one warmup pass before the timed pass. a single long process
-drifted with allocator state between configs, which is why each one
-gets a fresh start. parity comes from the saved score tensors. the
-joined tables are in `results/benchmark_*.json`.
+every engine runs in its own process through `scripts/run_bench_cell.py`,
+with one warmup pass before the timed pass. each cell has three
+repeats, and inside a repeat the engines run one after another, so a
+change in the laptop's state lands on all of them. tables give the
+median, and the json keeps every round. parity comes from the saved
+score tensors of the first round.
 
-## primary cell
+this laptop does not hold one speed. the reference on gpt2 ioi took a
+median of 16.4 s on 7 december and 53.0 s on 8 december, same code
+and same data. on 8 december nvidia-smi logged the memory clock at 405
+mhz while the gpu sat at 100 percent, with the software power cap flag
+set. single timings from different sessions are not comparable here,
+and only ratios of engines run side by side are quoted.
+
+## deferred engine
+
+`src/ragpatch/deferred.py`, measured 8 december. results in
+`results/v3`.
+
+100 mib train examples per cell, five ig steps, reference batch size 5.
+medians of three repeats.
+
+| model | task | reference | folded engine | deferred engine | speedup | peak vram, reference / deferred |
+| --- | --- | --- | --- | --- | --- | --- |
+| gpt2 small | ioi | 53.03 s | 18.95 s | 3.72 s | 14.3x | 2.3 / 3.9 gb |
+| gpt2 small | mcqa | 51.61 s | 33.73 s | 5.79 s | 8.9x | 2.9 / 4.7 gb |
+| qwen2.5 0.5b | ioi | 134.82 s | 84.81 s | 16.95 s | 8.0x | 4.6 / 4.7 gb |
+| qwen2.5 0.5b | mcqa | 131.80 s | 131.50 s | 25.59 s | 5.1x | 5.2 / 5.3 gb |
+
+the rounds sit close together. no round of any engine is more than 6
+percent from its median, and the largest gap is one gpt2 ioi deferred
+round at 3.94 s against a median of 3.72 s.
+
+the gain shrinks as the number of passes grows. the automatic planner
+used 5 passes on gpt2 ioi, 7 on gpt2 mcqa, 9 on qwen2.5 ioi and 14 on
+qwen2.5 mcqa. mcqa prompts average 33 tokens against 17 for ioi, and
+qwen2.5 costs about twice the memory per token of gpt2 (18.5 to 22.3
+mb against 8.7 to 9.6 mb per padded token, all five ig steps
+included), so fewer examples fit in one pass.
+
+parity against the reference comes from the first round of each engine.
+
+| model | task | largest score difference | cosine | top 1 percent overlap |
+| --- | --- | --- | --- | --- |
+| gpt2 small | ioi | 2.4e-07 | 1.000002 | 1.000 |
+| gpt2 small | mcqa | 6.0e-08 | 1.000005 | 1.000 |
+| qwen2.5 0.5b | ioi | 6.0e-03 | 0.99993 | 0.978 |
+| qwen2.5 0.5b | mcqa | 6.7e-02 | 0.99852 | 0.946 |
+
+gpt2 runs in fp32, and the two engines agree to float rounding. qwen2.5
+runs in bf16 in the mib setup, where two correct engines that order
+their arithmetic differently do not agree to more than bf16 allows.
+`scripts/check_bf16.py` measures how much that is. it runs the
+deferred engine on qwen2.5 in fp32, which matches the reference loop
+to 1e-9 in the float64 tests, and scores every bf16 run against it.
+
+| task | bf16 run | cosine to fp32 | relative l2 error | top 1 percent overlap |
+| --- | --- | --- | --- | --- |
+| ioi | reference | 0.99917 | 4.6 percent | 0.933 |
+| ioi | folded engine | 0.99907 | 5.5 percent | 0.935 |
+| ioi | deferred engine | 0.99923 | 4.2 percent | 0.936 |
+| mcqa | reference | 0.99736 | 7.4 percent | 0.931 |
+| mcqa | folded engine | 0.99745 | 7.4 percent | 0.930 |
+| mcqa | deferred engine | 0.99815 | 6.2 percent | 0.936 |
+
+bf16 costs every engine four to seven percent of the scores on qwen2.5,
+and the deferred engine lands a little closer to the fp32 sum than the
+reference does on both tasks. it keeps its gradient sums, its norm
+backward and its final contraction in fp32, which probably accounts
+for that. the deferred rows come from the current code, which takes
+the interpolation coefficients in fp32 the way the reference does.
+the benchmark rounds above ran before that change, with coefficients
+rounded to bf16, and scored 0.99921 and 0.99814 against fp32 on the
+two tasks. the change does not touch the timing. files are
+`results/v3/bf16_check_qwen2.5_*.json`.
+
+### what each change buys
+
+`scripts/ablate_deferred.py` adds one change at a time on gpt2 ioi,
+three interleaved repeats, every variant in a fresh process.
+
+| step | what it changes | wall time | vs reference | peak vram | largest score difference |
+| --- | --- | --- | --- | --- | --- |
+| reference | eap ig as published, batch 5 | 51.04 s | 1.0x | 2.3 gb | |
+| deferred scoring | gradients summed over ig steps, every edge scored by one contraction per pass | 14.46 s | 3.5x | 6.5 gb | 2.4e-07 |
+| fused attention | attention output through its fused projection, head outputs from hook_z | 14.57 s | 3.5x | 4.3 gb | 1.2e-07 |
+| lean qkv | no per head residual copies, head input gradients through the norm | 13.84 s | 3.7x | 2.8 gb | 2.4e-07 |
+| frozen weights | no weight gradients | 14.15 s | 3.6x | 2.0 gb | 2.4e-07 |
+| last token logits | unembedding at the one position the metric reads | 13.34 s | 3.8x | 1.7 gb | 2.4e-07 |
+| auto passes | passes sized from free memory after a probe pass | 3.81 s | 13.4x | 3.9 gb | 2.4e-07 |
+
+deferred scoring takes the reference from 51.0 s to 14.5 s. that row
+also runs all five ig steps in one backward pass per five examples, the
+way the folded engine does, so part of the gain is folding. the folded
+engine, which folds the same way and scores inside the hooks, took
+18.95 s in the cell runs earlier that night.
+
+the next four rows keep five examples per pass. they move the time
+from 14.5 s to 13.3 s, which is about the spread of their own rounds,
+and cut peak memory from 6.5 gb to 1.7 gb. the last row spends that
+memory. sized from free memory, the passes hold 21 to 26 examples
+after a probe of 4, five passes instead of twenty, and the time drops
+to 3.8 s. on this card the time follows the number of passes far more
+than their size, so the memory cuts matter because they buy bigger
+passes.
+
+### correctness
+
+the engine changes how the sum is organised, never the sum. three
+identities carry it.
+
+1. the activation difference does not depend on the ig step, so the
+   sum over steps and examples of difference times gradient equals the
+   sum over examples of difference times the step summed gradient.
+2. a head's output as transformerlens builds it, `(z * w).sum(-2)` over
+   a broadcast, equals `einsum("bphd,hdm->bphm", z, w_o)`.
+3. with split qkv inputs every head gets its own copy of the residual
+   and the folded norm runs on each copy, so the gradient at head h's
+   copy is the norm's input gradient applied to `grad_q_h @ w_q[h].T`.
+   layernormpre and rmsnormpre have closed form input gradients that
+   hold for any eps.
+
+`tests/test_deferred.py` checks the norm backward against autograd and
+the head output einsum against the broadcast. it also runs the
+eap ig reference loop and the deferred engine on two random float64
+transformers, gpt2 shaped and qwen2.5 shaped with rmsnorm, grouped
+query attention, rotary embeddings and a gated mlp, and requires every
+edge score to match within a relative 1e-9. the cases cover all three
+layouts, fixed and automatic pass sizes, ig steps split across chunks,
+each switch turned off, and `ragpatch.attribute` against
+`eap.attribute.attribute` with batches of 1, 4, 2 and 3 examples.
+
+## folded engine, 7 december
+
+`attribute_eap_ig_folded` in `src/ragpatch/mib_engine.py`, the
+engine before the deferred one. it folds the ig steps into the batch
+axis so one backward pass covers all five, and keeps the reference's
+scoring hooks. these numbers come from 7 december, in a session where
+the reference ran about three times faster than on 8 december, so
+compare ratios, not seconds, with the tables above. the files are
+`results/benchmark_*.json`.
 
 gpt2 small on mib ioi, 100 train examples, batch size 5, five ig
-steps. the engine picked a 25 row cap from the card size and the
-longest prompt. times are medians of three repeats. each round sits
-in the json.
+steps, medians of three repeats.
 
 | config | wall time | peak vram | speedup |
 | --- | --- | --- | --- |
@@ -26,23 +158,12 @@ in the json.
 | reference, grouped batches | 14.707 s | 2.32 gb | 1.11 |
 | folded, grouped batches | 12.380 s | 6.79 gb | 1.32 |
 
-grouping by length buys 1.11 times on the reference alone. folding the
-ig steps into the batch buys another 1.19 times on top. the rounds
-spread wide on this laptop. one reference round took 48.6 s and one
-folded round took 28.8 s, so a single run is not enough to quote.
+grouping by length bought 1.11 times on the reference that night and
+nothing on 8 december, 53.03 s against 53.01 s. grouping cuts padding
+from 1980 tokens to 1755 on 1735 true tokens, which is small, so its
+effect on time depends on the allocator more than on the tokens.
 
-folded scores differ from the reference by at most 2.4e-07, with cosine
-similarity 1.000002 and full overlap of the top one percent of edges.
-
-grouping cuts padding from 1980 tokens to 1755 on 1735 true tokens.
-that saving is small. on this card grouping also helps because batches
-come in descending length, so the caching allocator keeps reusing the
-same blocks near the memory limit.
-
-## other cells
-
-same settings, one timed run each. qwen2.5 ioi and gpt2 mcqa ran with
-a 10 row cap. qwen2.5 mcqa used the automatic cap.
+the other three cells were single runs.
 
 | model | task | reference | folded, grouped | speedup | peak vram, folded |
 | --- | --- | --- | --- | --- | --- |
@@ -50,30 +171,15 @@ a 10 row cap. qwen2.5 mcqa used the automatic cap.
 | gpt2 small | mcqa | 25.307 s | 21.564 s | 1.17 | 4.74 gb |
 | qwen2.5 0.5b | mcqa | 52.924 s | 48.355 s | 1.09 | 5.34 gb |
 
-gpt2 mcqa matches in fp32 to within 6e-08. qwen runs in bf16, where
-parity sits at rounding scale. cosine similarity is 0.99994, top one
-percent overlap is 0.985, and the worst edge is off by 0.03125, one
-bf16 step at the largest score magnitudes. treat the qwen circuits as the same up to reduction
-order.
-
-folding without grouping is slower than the reference on both qwen
-cells, 48.070 s on ioi and 76.996 s on mcqa. the mixed shapes fight
-the allocator once peak memory gets close to the card.
+folding without grouping was slower than the reference on both qwen
+cells, 48.070 s on ioi and 76.996 s on mcqa. folding holds the
+activations for every step in one backward pass, so peak memory rose
+up to 2.9 times, and the mixed shapes fought the allocator near the
+card limit. a row cap that changed per batch measured about five times
+slower, because the allocation shapes kept changing.
 
 the mib leaderboard accepts mcqa on qwen2.5, gemma2 and llama3 only,
 so gpt2 mcqa is measured here but is not part of the submission.
-
-## where folding loses
-
-folding holds the activations for every step in one backward pass, so
-peak memory rises up to 2.9 times. when the rows outgrow the card,
-windows pages into shared memory and the folded engine falls far
-behind the reference. an early run at batch 20 with a 40 row cap
-measured 13.2 s against 4.8 s for the reference on 20 pairs. that
-run's file was overwritten later, so the number is not in this repo.
-the automatic row cap exists to keep runs out of that regime. one cap
-covers the whole run on purpose. a cap that changed per batch measured
-about five times slower, because the allocation shapes kept changing.
 
 ## relevance patching
 
@@ -131,8 +237,11 @@ card limit, so that ratio says more about memory than about the method.
 
 ## limits
 
-all of this is one laptop gpu. a card with more memory changes both
-the row cap and how badly the reference suffers near the limit. the
-speed claims are about scheduling. circuit quality equals eap ig by
-construction. the relevance results cover two small models, 12 or 24
-nodes per class, and one choice tuned on the reported cell.
+all of this is one laptop gpu with 8 gb, and its speed moves with its
+power state, which is why only side by side ratios are quoted. a card
+with more memory fits bigger passes, so the deferred engine's gain
+likely grows there, but that is untested. the speed claims are about
+how the sum is organised. the circuits equal eap ig by construction,
+which the float64 tests check, so circuit quality claims stop at
+parity. the relevance results cover two small models, 12 or 24 nodes
+per class, and one choice tuned on the reported cell.

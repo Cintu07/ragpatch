@@ -16,8 +16,11 @@ python -c "import torch; print(torch.__version__, torch.cuda.is_available())"
 ```
 
 the last line should print true. if it prints false, the cuda wheel
-did not install, and every gpu script will fail until it does. the
-tests run on cpu, so they pass either way.
+did not install, and every gpu script will fail until it does. most
+tests run on cpu. the reference comparisons in tests/test_deferred.py
+compare the deferred engine with the eap ig reference on two tiny
+random models, and the reference allocates on cuda, so those skip
+without a gpu or without the reference code below.
 
 measured with torch 2.11.0+cu128, transformers 5.23.0 and
 transformerlens 3.9.0. the mib extra pins transformerlens to 3.9.0
