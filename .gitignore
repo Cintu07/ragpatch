@@ -6,8 +6,15 @@ third_party/
 results/circuits_reference/
 results/circuits_ragged/
 results/bench_work/
-results/bench_circuits/reference/
-results/bench_circuits/reference_grouped/
-results/bench_circuits/folded_sequential/
+# local outputs of run_baseline.py
+results/baseline.json
+results/smoke.json
+# circuit files live on huggingface under pa1nz/ragpatch-circuits
+results/bench_circuits/
+# render.py output. only the charts the readme shows are tracked.
+results/diagrams/*
+!results/diagrams/ablation_light.png
+!results/diagrams/cells_light.png
+diagrams/handbook/*.pdf
 *.pt
 *.pth
