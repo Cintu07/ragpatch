@@ -32,7 +32,7 @@ the grouping only row is the ablation that matters. grouping on the
 reference alone buys 1.11 times. folding on top of grouping buys
 another 1.19 times. the first single run headline of 2.16 times came
 from a slow reference sample at 24.951 seconds. the median reference
-time across repeats is 16.368 seconds, so the honest total speedup on
+time across repeats is 16.368 seconds, so the measured total speedup on
 this cell is 1.32 times. round times for every config sit in the cell
 json as spread.
 
@@ -137,6 +137,37 @@ every layer, which makes exact scores constant.
 | mlp outputs, 12 nodes | -0.024 | 0.974 |
 | attention outputs, 12 nodes | 0.970 | 0.921 |
 
+correction to the table above. two things in that protocol were off.
+the exact target patched clean activations into the corrupted run,
+which measures recovery. both estimators take their gradient at the
+clean run, and the first order term there approximates the opposite
+direction, the loss from patching corrupt activations into the clean
+run. bench_relp.py now computes both targets and scores against the
+noising one. the second problem is sample size. with twelve nodes,
+one large node can carry pearson by itself, and mlp0 does exactly
+that. its exact effect is 4.33 while the other eleven layers sit
+between minus 0.12 and 0.24. the validation json now stores spearman
+and pearson with the largest node dropped next to plain pearson.
+
+gpt2 ioi against the noising target.
+
+| class | method | pearson | spearman | pearson without top node |
+| --- | --- | --- | --- | --- |
+| mlp outputs | attribution | 0.160 | 0.713 | 0.960 |
+| mlp outputs | relevance | 0.997 | 0.881 | 0.949 |
+| attention outputs | attribution | 0.951 | 0.923 | 0.945 |
+| attention outputs | relevance | 0.904 | 0.881 | 0.872 |
+
+so the finding is narrower than the first table suggests. relevance
+patching gets mlp0 right, where plain gradients give it a small
+negative score. that one node is the largest effect in the model on
+this task. with mlp0 removed the two methods are level on mlp
+outputs, and attribution patching is a little better on attention
+outputs. the pattern detach default was also chosen on this same
+validation set, so the gpt2 ioi numbers are not held out.
+results/diagrams/relp_layers_gpt2_ioi_*.png draws the per layer
+scores against exact patching.
+
 qwen2.5 on ioi moves the same way as gpt2. mlp correlation goes from
 0.306 for attribution patching to 0.764 for relevance patching.
 attention goes from 0.894 to 0.932. gpt2 on mcqa is mixed. attention
@@ -160,7 +191,7 @@ qwen2.5 ioi at batch size 20 took 23.360 seconds for relevance
 patching at 6.83 gb peak. the grouped reference took 624.706 seconds
 at 8.49 gb peak on the same cell. that reference run collapsed near
 the memory limit, with later batches taking over a hundred seconds
-each, so the ratio mostly describes the operating point rather than
+each, so the ratio mostly describes the operating point more than
 the algorithm. relevance patching stayed inside the card at the same
 batch size because one backward pass at rows twenty needs far less
 activation memory than five step passes with hook state alive. edge
@@ -193,7 +224,7 @@ at batch five means dozens of tiny passes. folding removes most of
 those launches and grouped batches keep the allocator calm at high
 memory pressure. peak vram roughly triples. on cards with more room
 the row cap can go up and the folded path should pull further ahead.
-on this card the honest claim is much smaller than the first single
+on this card the supported claim is much smaller than the first single
 run suggested. medians give 1.32 times on the primary cell and
 grouping alone accounts for 1.11 times of that. folding on top
 accounts for the rest. the other cells give 1.20, 1.17, and 1.09

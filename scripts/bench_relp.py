@@ -85,6 +85,14 @@ def pearson(a, b):
     return float((a_c @ b_c) / denom) if denom > 0 else 0.0
 
 
+def spearman(a, b):
+    def ranks(v):
+        order = torch.argsort(torch.tensor(v, dtype=torch.float64))
+        return torch.argsort(order).double().tolist()
+
+    return pearson(ranks(a), ranks(b))
+
+
 def main() -> None:
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--mib-path", default=str(REPO_ROOT / "third_party" / "MIB-circuit-track"))
@@ -165,30 +173,40 @@ def main() -> None:
     atp_scores, atp_time = sync_time(lambda: run_backward_method(False))
     relp_scores, relp_time = sync_time(lambda: run_backward_method(True))
 
-    def run_exact():
+    def run_exact(direction):
+        # denoising patches the clean act into the corrupted run and
+        # reports the metric gain. noising patches the corrupt act into
+        # the clean run and reports the metric loss. the gradient in
+        # both estimators sits at the clean run, so noising is the
+        # target their first order term actually approximates.
         exact = {name: 0.0 for name in all_names}
         for idx in batches:
             _, _, labels, ct, cmask, clen, xt, xmask, _ = batch_data(idx)
             clean_acts, clean_logits = capture_acts(model, ct, cmask, all_names)
             corr_acts, corr_logits = capture_acts(model, xt, xmask, all_names)
+            if direction == "denoising":
+                run_tokens, run_mask, source, base_logits = xt, xmask, clean_acts, corr_logits
+            else:
+                run_tokens, run_mask, source, base_logits = ct, cmask, corr_acts, clean_logits
             base = float(
-                metric_plain(corr_logits, clean_logits, clen, labels, mean=True, loss=False)
+                metric_plain(base_logits, clean_logits, clen, labels, mean=True, loss=False)
             )
             for name in all_names:
-                clean_value = clean_acts[name]
 
-                def patch_hook(acts, hook, value=clean_value):
+                def patch_hook(acts, hook, value=source[name]):
                     return value
 
                 with torch.inference_mode(), model.hooks(fwd_hooks=[(name, patch_hook)]):
-                    patched = model(xt, attention_mask=xmask)
+                    patched = model(run_tokens, attention_mask=run_mask)
                 value = float(
                     metric_plain(patched, clean_logits, clen, labels, mean=True, loss=False)
                 )
-                exact[name] += (value - base) * len(idx)
+                delta = value - base if direction == "denoising" else base - value
+                exact[name] += delta * len(idx)
         return {name: value / len(examples) for name, value in exact.items()}
 
-    exact_scores, exact_time = sync_time(run_exact)
+    exact_scores, exact_time = sync_time(lambda: run_exact("denoising"))
+    noising_scores, _ = sync_time(lambda: run_exact("noising"))
 
     report = {
         "model": args.model,
@@ -204,18 +222,41 @@ def main() -> None:
         atp_vec = [atp_scores[n] for n in names]
         relp_vec = [relp_scores[n] for n in names]
         exact_vec = [exact_scores[n] for n in names]
+        noising_vec = [noising_scores[n] for n in names]
         corr_atp = pearson(atp_vec, exact_vec)
         corr_relp = pearson(relp_vec, exact_vec)
+        # with a dozen nodes one large effect can carry pearson alone, so
+        # the report also keeps rank correlation and pearson with the
+        # largest exact node dropped.
+        top = max(range(len(names)), key=lambda i: abs(noising_vec[i]))
+        keep = [i for i in range(len(names)) if i != top]
+        robust = {}
+        for label, vec in (("atp", atp_vec), ("relp", relp_vec)):
+            robust[label] = {
+                "pearson_noising": pearson(vec, noising_vec),
+                "spearman_noising": spearman(vec, noising_vec),
+                "pearson_noising_without_top": pearson(
+                    [vec[i] for i in keep], [noising_vec[i] for i in keep]
+                ),
+            }
         report["classes"][class_name] = {
             "n_nodes": len(names),
             "pearson_atp": corr_atp,
             "pearson_relp": corr_relp,
+            "top_node": names[top],
+            "robust": robust,
             "atp_scores": atp_vec,
             "relp_scores": relp_vec,
             "exact_scores": exact_vec,
+            "exact_noising_scores": noising_vec,
         }
-        print(f"{class_name}: pearson_atp={corr_atp:.3f} pearson_relp={corr_relp:.3f}")
-        print(f"{class_name}: nodes={len(names)}")
+        print(f"{class_name}: denoising pearson atp={corr_atp:.3f} relp={corr_relp:.3f}")
+        for label, stats in robust.items():
+            print(
+                f"{class_name}: {label} noising pearson={stats['pearson_noising']:.3f} "
+                f"spearman={stats['spearman_noising']:.3f} "
+                f"without_top={stats['pearson_noising_without_top']:.3f}"
+            )
     print(f"times atp={atp_time:.2f}s relp={relp_time:.2f}s exact={exact_time:.2f}s")
 
     out = Path(args.out_dir) / f"relp_validation_{args.model}_{args.task}.json"
