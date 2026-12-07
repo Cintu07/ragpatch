@@ -42,3 +42,4 @@ select = ["E", "F", "I", "UP", "B"]
 [tool.ruff.lint.per-file-ignores]
 # scripts adjust sys.path before importing the local package on purpose
 "scripts/*.py" = ["E402"]
+"diagrams/*.py" = ["E402"]

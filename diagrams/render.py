@@ -1,294 +1,435 @@
-"""render the project diagrams from the benchmark json files.
+"""render every chart from the json files in results.
 
-outputs land in results/diagrams. two themes ship for the speedup
-chart. dark fits social posts. light fits the readme on github.
-the pipeline diagram and the correlation chart are dark only.
+each figure function reads only what it needs, draws it in both themes
+through style.py, and writes png plus svg into results/diagrams. a
+figure whose input file is missing gets skipped with a printed reason
+instead of failing the whole run.
 
-run it with the repo venv python from the repo root.
+run from the repo root with the venv python.
+
+    python diagrams/render.py
 """
 
 from __future__ import annotations
 
 import json
+import sys
 from pathlib import Path
 
-import matplotlib
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
 
-matplotlib.use("Agg")
 import matplotlib.pyplot as plt
-from matplotlib.patches import FancyArrowPatch, FancyBboxPatch
+import style
 
-REPO_ROOT = Path(__file__).resolve().parents[1]
+REPO_ROOT = HERE.parent
 RESULTS = REPO_ROOT / "results"
 OUT = RESULTS / "diagrams"
-
-COLORS = {
-    "reference": "#8b949e",
-    "reference_grouped": "#58a6ff",
-    "relp": "#e3b341",
-    "folded_sequential": "#f85149",
-    "folded_grouped": "#3fb950",
-}
-CONFIG_ORDER = ["reference", "reference_grouped", "relp", "folded_sequential", "folded_grouped"]
+CARD_GB = 8.546484224  # rtx 5060 laptop total memory, bytes over 1e9
 
 
-def load_cells():
-    cells = []
-    for path in sorted(RESULTS.glob("benchmark_*.json")):
-        payload = json.loads(path.read_text(encoding="utf-8"))
-        extra = payload.get("extra", {})
-        cells.append(
-            {
-                "label": f"{extra.get('model', '?')}\n{extra.get('task', '?')}",
-                "configs": extra.get("configs", {}),
-            }
-        )
-    return cells
+def load(name: str) -> dict | None:
+    path = RESULTS / name
+    if not path.exists():
+        print(f"skip: {name} not found")
+        return None
+    return json.loads(path.read_text(encoding="utf-8"))
 
 
-def load_validations():
-    rows = []
-    for path in sorted(RESULTS.glob("relp_validation_*.json")):
-        payload = json.loads(path.read_text(encoding="utf-8"))
-        for class_name, info in payload.get("classes", {}).items():
-            rows.append(
-                {
-                    "cell": f"{payload.get('model', '?')} {payload.get('task', '?')}",
-                    "class": class_name,
-                    "atp": info["pearson_atp"],
-                    "relp": info["pearson_relp"],
-                }
-            )
-    return rows
+def gb(n_bytes: float) -> float:
+    return n_bytes / 1e9
 
 
-def style_axes(ax, theme):
-    ax.set_facecolor(theme["panel"])
-    ax.tick_params(colors=theme["text"], labelsize=11)
-    for spine in ax.spines.values():
-        spine.set_color(theme["grid"])
-    ax.grid(axis="y", color=theme["grid"], linewidth=0.7, alpha=0.55)
-    ax.set_axisbelow(True)
-
-
-def render_speedup(theme, filename):
-    cells = load_cells()
-    fig, ax = plt.subplots(figsize=(12, 6.75))
-    fig.patch.set_facecolor(theme["bg"])
-    width = 0.15
-    offsets = {name: (i - 2) * width for i, name in enumerate(CONFIG_ORDER)}
-    for name in CONFIG_ORDER:
-        xs, ys = [], []
-        for idx, cell in enumerate(cells):
-            info = cell["configs"].get(name)
-            if info and info.get("wall_s") is not None:
-                xs.append(idx + offsets[name])
-                ys.append(info["wall_s"])
-        if xs:
-            bars = ax.bar(xs, ys, width=width, color=COLORS[name], label=name, edgecolor="none")
-            for bar, value in zip(bars, ys, strict=True):
-                ax.annotate(
-                    f"{value:.1f}s",
-                    (bar.get_x() + bar.get_width() / 2, value),
-                    textcoords="offset points",
-                    xytext=(0, 4),
-                    ha="center",
-                    fontsize=9,
-                    color=theme["text"],
-                )
-    ax.set_xticks(range(len(cells)))
-    ax.set_xticklabels([c["label"] for c in cells], fontsize=12)
-    ax.set_ylabel("wall time in seconds. lower is better", fontsize=12)
-    ax.set_title("eap ig attribution time on rtx 5060 laptop 8 gb", fontsize=17, pad=14)
-    style_axes(ax, theme)
-    for label in ax.get_yticklabels() + ax.get_xticklabels():
-        label.set_color(theme["text"])
-    ax.title.set_color(theme["text"])
-    ax.yaxis.label.set_color(theme["text"])
-    legend = ax.legend(frameon=False, fontsize=11, ncol=5, loc="upper left")
-    for text in legend.get_texts():
-        text.set_color(theme["text"])
-    ymax = ax.get_ylim()[1]
-    ax.set_ylim(0, ymax * 1.18)
-    fig.tight_layout()
-    out = OUT / filename
-    fig.savefig(out, dpi=200, facecolor=fig.get_facecolor())
-    plt.close(fig)
-    print(f"wrote {out}")
-
-
-def render_correlations(theme):
-    rows = load_validations()
-    if not rows:
-        print("no validation rows found. skipping correlation chart")
+def ablation(theme: style.Theme) -> None:
+    """primary cell. what grouping buys alone and what folding adds."""
+    cell = load("benchmark_gpt2_ioi.json")
+    if cell is None:
         return
-    fig, ax = plt.subplots(figsize=(12, 6.75))
-    fig.patch.set_facecolor(theme["bg"])
-    labels = [f"{row['cell']} {row['class']}" for row in rows]
-    y = range(len(rows))
-    height = 0.34
-    ax.barh(
-        [i + height / 2 for i in y],
-        [r["atp"] for r in rows],
-        height=height,
-        color="#8b949e",
-        label="attribution patching",
-    )
-    ax.barh(
-        [i - height / 2 for i in y],
-        [r["relp"] for r in rows],
-        height=height,
-        color="#e3b341",
-        label="relevance patching",
-    )
-    for idx, row in enumerate(rows):
-        for value, offset, color in [
-            (row["atp"], height / 2, "#e6edf3"),
-            (row["relp"], -height / 2, "#e6edf3"),
-        ]:
-            xpos = value + (0.03 if value >= 0 else -0.03)
-            ha = "left" if value >= 0 else "right"
-            ax.annotate(
-                f"{value:.2f}", (xpos, idx + offset), ha=ha, va="center", fontsize=11, color=color
-            )
-    ax.axvline(0, color=theme["text"], linewidth=1.2)
-    ax.set_yticks(list(y))
-    ax.set_yticklabels(labels, fontsize=12)
-    ax.invert_yaxis()
-    ax.set_xlim(-1.15, 1.15)
-    ax.set_xlabel("pearson correlation with exact patching", fontsize=12)
-    ax.set_title("relevance patching against exact activation patching", fontsize=17, pad=14)
-    style_axes(ax, theme)
-    ax.grid(axis="x", color=theme["grid"], linewidth=0.7, alpha=0.55)
+    configs = cell["extra"]["configs"]
+    rows = [c for c in ("reference", "reference_grouped", "folded_grouped") if c in configs]
+    names = {
+        "reference": "reference eap ig",
+        "reference_grouped": "+ length grouping",
+        "folded_grouped": "+ ig steps folded into the batch",
+    }
+    style.apply(theme)
+    fig, ax = plt.subplots(figsize=(11, 5.4))
+    fig.subplots_adjust(left=0.27, right=0.80, top=0.8, bottom=0.17)
+    base = configs["reference"]["wall_s"]
+    xmax = 34.0
+    for i, name in enumerate(rows):
+        info = configs[name]
+        y = len(rows) - 1 - i
+        ax.barh(y, info["wall_s"], height=0.52, color=style.SERIES[name], zorder=2)
+        for wall in info.get("round_walls_s") or []:
+            if wall <= xmax:
+                ax.plot(wall, y, "o", ms=6, mfc=theme.bg, mec=theme.ink, mew=1.1, zorder=3)
+            else:
+                ax.plot(xmax - 0.4, y, ">", ms=7, color=theme.ink, zorder=3, clip_on=False)
+                ax.text(
+                    xmax - 1.2,
+                    y,
+                    f"one run at {wall:.1f} s, off scale",
+                    ha="right",
+                    va="center",
+                    fontsize=9,
+                    color=theme.muted,
+                )
+        ax.text(-0.6, y, names[name], ha="right", va="center", fontsize=11.5, color=theme.ink)
+        ax.text(
+            info["wall_s"] / 2,
+            y,
+            f"{info['wall_s']:.1f} s",
+            ha="center",
+            va="center",
+            fontsize=11,
+            weight="bold",
+            color=theme.bg,
+            zorder=4,
+        )
+        ax.text(
+            xmax + 1.2,
+            y,
+            f"{base / info['wall_s']:.2f}x",
+            va="center",
+            fontsize=13,
+            weight="bold",
+            color=style.SERIES[name],
+        )
+        ax.text(
+            xmax + 6.0,
+            y,
+            f"{gb(info['peak_vram_bytes']):.1f} gb",
+            va="center",
+            fontsize=11,
+            color=theme.muted,
+        )
+    top = len(rows) - 0.45
+    ax.text(xmax + 1.2, top, "speedup", fontsize=9, color=theme.muted)
+    ax.text(xmax + 6.0, top, "peak vram", fontsize=9, color=theme.muted)
+    ax.set_xlim(0, xmax)
+    ax.set_ylim(-0.6, len(rows) - 0.3)
+    ax.set_yticks([])
+    ax.spines["left"].set_visible(False)
     ax.grid(axis="y", visible=False)
-    for label in ax.get_yticklabels() + ax.get_xticklabels():
-        label.set_color(theme["text"])
-    ax.title.set_color(theme["text"])
-    ax.xaxis.label.set_color(theme["text"])
-    legend = ax.legend(frameon=False, fontsize=11, loc="upper left")
-    for text in legend.get_texts():
-        text.set_color(theme["text"])
-    fig.tight_layout()
-    out = OUT / "relp_correlation_dark.png"
-    fig.savefig(out, dpi=200, facecolor=fig.get_facecolor())
-    plt.close(fig)
-    print(f"wrote {out}")
-
-
-def box(ax, x, y, w, h, text, face, edge, textcolor="#e6edf3", fontsize=10.5):
-    patch = FancyBboxPatch(
-        (x, y),
-        w,
-        h,
-        boxstyle="round,pad=0.08,rounding_size=0.12",
-        facecolor=face,
-        edgecolor=edge,
-        linewidth=1.4,
+    ax.set_xlabel("wall time in seconds, median of three fresh processes. dots are the single runs")
+    style.frame(
+        fig,
+        "grouping buys 1.11x. folding adds 1.19x on top",
+        "edge attribution patching with integrated gradients, "
+        "gpt2 small on mib ioi, 100 examples, batch 5",
+        "source  results/benchmark_gpt2_ioi.json    rtx 5060 laptop, 8 gb, torch 2.11 cu128",
+        theme,
     )
-    ax.add_patch(patch)
+    for path in style.save(fig, OUT, "ablation", theme):
+        print(f"wrote {path}")
+
+
+def cells(theme: style.Theme) -> None:
+    """every measured cell. reference against the grouped folded engine."""
+    rows = []
+    for path in sorted(RESULTS.glob("benchmark_*.json")):
+        extra = json.loads(path.read_text(encoding="utf-8"))["extra"]
+        configs = extra["configs"]
+        if "reference" in configs and "folded_grouped" in configs:
+            rows.append((extra, configs["reference"], configs["folded_grouped"]))
+    if not rows:
+        print("skip: no benchmark cells")
+        return
+    rows.sort(key=lambda r: r[1]["wall_s"] / r[2]["wall_s"])
+    style.apply(theme)
+    fig, ax = plt.subplots(figsize=(11, 5.4))
+    fig.subplots_adjust(left=0.2, right=0.86, top=0.76, bottom=0.17)
+    ref_c, fold_c = style.SERIES["reference"], style.SERIES["folded_grouped"]
+    for y, (extra, ref, fold) in enumerate(rows):
+        ax.plot(
+            [fold["wall_s"], ref["wall_s"]], [y, y], color=theme.muted, lw=2.2, zorder=1, alpha=0.6
+        )
+        ax.plot(ref["wall_s"], y, "o", ms=11, color=ref_c, zorder=2)
+        ax.plot(fold["wall_s"], y, "o", ms=11, color=fold_c, zorder=3)
+        tag = f"{extra['model']}  {extra['task']}"
+        note = "median of 3" if extra.get("repeats") else "single run"
+        ax.text(-1.5, y + 0.1, tag, ha="right", va="center", fontsize=11.5, color=theme.ink)
+        ax.text(-1.5, y - 0.22, note, ha="right", va="center", fontsize=8.5, color=theme.muted)
+        ax.text(
+            ref["wall_s"] + 1.6,
+            y,
+            f"{ref['wall_s'] / fold['wall_s']:.2f}x",
+            va="center",
+            fontsize=12.5,
+            weight="bold",
+            color=fold_c,
+        )
+    key = {"transform": ax.transAxes, "ha": "right", "fontsize": 10}
+    ax.text(1.0, 1.03, "● reference", color=ref_c, **key)
+    ax.text(0.86, 1.03, "● folded, grouped", color=fold_c, **key)
+    ax.set_xlim(0, max(r[1]["wall_s"] for r in rows) * 1.18)
+    ax.set_ylim(-0.6, len(rows) - 0.25)
+    ax.set_yticks([])
+    ax.spines["left"].set_visible(False)
+    ax.grid(axis="y", visible=False)
+    ax.set_xlabel("wall time in seconds for 100 examples, batch 5, five ig steps")
+    style.frame(
+        fig,
+        "matching scores on every cell, 1.09x to 1.32x faster",
+        "folded engine against the reference implementation. parity checked on every row",
+        "source  results/benchmark_*.json    "
+        "gpt2 cells in fp32 match to 2e-07, qwen cells in bf16 to cosine 0.9999",
+        theme,
+    )
+    for path in style.save(fig, OUT, "cells", theme):
+        print(f"wrote {path}")
+
+
+def memory(theme: style.Theme) -> None:
+    """what the speed costs. peak memory against wall time for every run."""
+    points = []
+    for path in sorted(RESULTS.glob("benchmark_*.json")):
+        extra = json.loads(path.read_text(encoding="utf-8"))["extra"]
+        for name, info in extra["configs"].items():
+            points.append((extra, name, gb(info["peak_vram_bytes"]), info["wall_s"]))
+    if not points:
+        return
+    style.apply(theme)
+    fig, ax = plt.subplots(figsize=(11, 5.8))
+    fig.subplots_adjust(left=0.08, right=0.97, top=0.78, bottom=0.16)
+    by_cell: dict[str, dict[str, tuple[float, float]]] = {}
+    for extra, name, mem, wall in points:
+        key = f"{extra['model']} {extra['task']}"
+        by_cell.setdefault(key, {})[name] = (mem, wall)
+    for key, cfgs in by_cell.items():
+        if "reference" in cfgs and "folded_grouped" in cfgs:
+            (x0, y0), (x1, y1) = cfgs["reference"], cfgs["folded_grouped"]
+            ax.annotate(
+                "",
+                xy=(x1, y1),
+                xytext=(x0, y0),
+                arrowprops={
+                    "arrowstyle": "-|>",
+                    "color": theme.muted,
+                    "lw": 1.2,
+                    "shrinkA": 7,
+                    "shrinkB": 7,
+                },
+            )
+            ax.text(x0 - 0.08, y0, key, ha="right", va="center", fontsize=9.5, color=theme.muted)
+    seen = set()
+    for _, name, mem, wall in points:
+        ax.plot(
+            mem,
+            wall,
+            "o",
+            ms=10,
+            color=style.SERIES[name],
+            zorder=3,
+            label=style.LABELS[name] if name not in seen else None,
+        )
+        seen.add(name)
+    ax.axvline(CARD_GB, color=style.SERIES["folded_sequential"], lw=1.2, ls=(0, (4, 3)))
     ax.text(
-        x + w / 2,
-        y + h / 2,
-        text,
-        ha="center",
+        CARD_GB - 0.06,
+        ax.get_ylim()[1] * 0.97,
+        "card memory",
+        ha="right",
+        va="top",
+        fontsize=9.5,
+        color=style.SERIES["folded_sequential"],
+    )
+    ax.set_xlim(1.0, CARD_GB + 0.35)
+    ax.set_xlabel("peak vram in gb")
+    ax.set_ylabel("wall time in seconds")
+    leg = ax.legend(frameon=False, loc="upper left", fontsize=10, handletextpad=0.3)
+    for text in leg.get_texts():
+        text.set_color(theme.ink)
+    style.frame(
+        fig,
+        "speed costs memory. arrows run from reference to folded, grouped",
+        "folding keeps activations for every ig step alive in one backward pass. "
+        "peak memory rises up to 2.9x",
+        "source  results/benchmark_*.json    one point per config per cell",
+        theme,
+    )
+    for path in style.save(fig, OUT, "memory", theme):
+        print(f"wrote {path}")
+
+
+def relp_layers(theme: style.Theme, model: str = "gpt2", task: str = "ioi") -> None:
+    """per layer scores against exact noising, each normalised to its largest value."""
+    data = load(f"relp_validation_{model}_{task}.json")
+    if data is None:
+        return
+    classes = data["classes"]
+    if "exact_noising_scores" not in classes["mlp_out"]:
+        print(f"skip: {model} {task} validation has no noising scores yet")
+        return
+    style.apply(theme)
+    fig, axes = plt.subplots(1, 2, figsize=(12, 5.6), sharey=True)
+    fig.subplots_adjust(left=0.07, right=0.98, top=0.74, bottom=0.17, wspace=0.08)
+
+    def norm(vec):
+        peak = max(abs(v) for v in vec) or 1.0
+        return [v / peak for v in vec]
+
+    for ax, class_name, title in zip(
+        axes, ("mlp_out", "attn_out"), ("mlp outputs", "attention outputs"), strict=True
+    ):
+        info = classes[class_name]
+        layers = list(range(len(info["atp_scores"])))
+        ax.axhline(0, color=theme.grid, lw=1.2)
+        ax.plot(
+            layers,
+            norm(info["exact_noising_scores"]),
+            color=theme.exact,
+            lw=3.2,
+            zorder=2,
+            label="exact patching",
+        )
+        ax.plot(
+            layers,
+            norm(info["atp_scores"]),
+            color=style.SERIES["reference"],
+            lw=2,
+            marker="o",
+            ms=5,
+            zorder=3,
+            label="attribution patching",
+        )
+        ax.plot(
+            layers,
+            norm(info["relp_scores"]),
+            color=style.SERIES["relp"],
+            lw=2,
+            marker="o",
+            ms=5,
+            zorder=4,
+            label="relevance patching",
+        )
+        robust = info["robust"]
+        ax.set_title(
+            f"{title}    pearson  attribution {robust['atp']['pearson_noising']:.3f}   "
+            f"relevance {robust['relp']['pearson_noising']:.3f}",
+            loc="left",
+            fontsize=11,
+            color=theme.ink,
+            pad=10,
+        )
+        ax.set_xticks(layers)
+        ax.set_xlabel("layer")
+    axes[0].set_ylabel("score over its largest value")
+    mlp = classes["mlp_out"]
+    first = norm(mlp["atp_scores"])[0]
+    axes[0].annotate(
+        "mlp0. plain gradients miss the\nlargest effect in the model",
+        xy=(0, first),
+        xytext=(2.2, -0.62),
+        fontsize=9.5,
+        color=theme.ink,
+        arrowprops={"arrowstyle": "-|>", "color": theme.muted, "lw": 1},
+    )
+    leg = axes[1].legend(frameon=False, loc="lower left", fontsize=10)
+    for text in leg.get_texts():
+        text.set_color(theme.ink)
+    r = mlp["robust"]
+    style.frame(
+        fig,
+        "relevance patching fixes the node attribution patching gets wrong",
+        f"{model} {task}, 100 examples. with mlp0 removed both methods track exact "
+        f"patching closely: {r['atp']['pearson_noising_without_top']:.2f} and "
+        f"{r['relp']['pearson_noising_without_top']:.2f}",
+        f"source  results/relp_validation_{model}_{task}.json    "
+        "exact target patches corrupt activations "
+        "into the clean run, matching where both estimators take their gradient",
+        theme,
+    )
+    for path in style.save(fig, OUT, f"relp_layers_{model}_{task}", theme):
+        print(f"wrote {path}")
+
+
+def relp_speed(theme: style.Theme) -> None:
+    """batch 20 timing for the single backward pass against the grouped reference."""
+    pairs = []
+    for model in ("gpt2", "qwen2.5"):
+        ref = load(f"reference_grouped_{model}_ioi_b20.json")
+        rel = load(f"relp_{model}_ioi_b20.json")
+        if ref and rel:
+            pairs.append((model, ref["results"][0], rel["results"][0]))
+    if not pairs:
+        return
+    style.apply(theme)
+    fig, ax = plt.subplots(figsize=(11, 5.2))
+    fig.subplots_adjust(left=0.2, right=0.9, top=0.76, bottom=0.17)
+    y = 0
+    ticks = []
+    for model, ref, rel in pairs:
+        for name, rec, off in (("reference_grouped", ref, 0.21), ("relp", rel, -0.21)):
+            ax.barh(y + off, rec["wall_s"], height=0.36, color=style.SERIES[name], zorder=2)
+            ax.text(
+                rec["wall_s"] * 1.12,
+                y + off,
+                f"{rec['wall_s']:.1f} s   {gb(rec['peak_vram_bytes']):.1f} gb",
+                va="center",
+                fontsize=10,
+                color=theme.ink,
+            )
+        ticks.append((y, f"{model}  ioi"))
+        y -= 1.25
+    ax.set_xscale("log")
+    ax.set_xlim(1, 3000)
+    ax.set_yticks([t for t, _ in ticks])
+    ax.set_yticklabels([lbl for _, lbl in ticks], fontsize=11.5, color=theme.ink)
+    ax.tick_params(axis="y", length=0)
+    ax.spines["left"].set_visible(False)
+    ax.grid(axis="y", visible=False)
+    ax.text(
+        2400,
+        ticks[0][0] + 0.21,
+        style.LABELS["reference_grouped"],
+        ha="right",
         va="center",
-        fontsize=fontsize,
-        color=textcolor,
-        wrap=True,
-    )
-    return patch
-
-
-def arrow(ax, start, end, color):
-    patch = FancyArrowPatch(
-        start, end, arrowstyle="-|>", mutation_scale=22, linewidth=2, color=color
-    )
-    ax.add_patch(patch)
-
-
-def render_pipeline(theme):
-    fig, ax = plt.subplots(figsize=(12, 6.75))
-    fig.patch.set_facecolor(theme["bg"])
-    ax.set_xlim(0, 12)
-    ax.set_ylim(0, 6.75)
-    ax.axis("off")
-    ax.text(0.35, 6.25, "ragpatch pipeline", fontsize=22, color=theme["text"], weight="bold")
-    ax.text(0.37, 5.82, "same scores. fewer launches.", fontsize=13, color="#8b949e")
-
-    ax.text(0.35, 5.18, "folded eap ig", fontsize=14, color="#3fb950", weight="bold")
-    lane1 = [
-        "clean and corrupt\npairs",
-        "grouped by\ntoken length",
-        "capture clean\nand corrupt acts",
-        "ig steps folded\ninto batch rows",
-        "one backward\nper chunk",
-        "edge scores",
-    ]
-    x = 0.35
-    y = 4.15
-    w, h, gap = 1.72, 0.78, 0.22
-    centers = []
-    for text in lane1:
-        box(ax, x, y, w, h, text, "#161b22", "#3fb950")
-        centers.append((x + w / 2, y + h / 2, x, x + w))
-        x += w + gap
-    for i in range(len(lane1) - 1):
-        arrow(
-            ax, (centers[i][3] + 0.02, y + h / 2), (centers[i + 1][2] - 0.02, y + h / 2), "#3fb950"
-        )
-
-    ax.text(0.35, 3.15, "relevance patching", fontsize=14, color="#e3b341", weight="bold")
-    lane2 = [
-        "clean and corrupt\npairs",
-        "grouped by\ntoken length",
-        "capture clean\nand corrupt acts",
-        "one clean backward\nwith detach tricks",
-        "edge scores",
-    ]
-    x = 0.35
-    y = 2.15
-    w2 = 2.06
-    centers2 = []
-    for text in lane2:
-        box(ax, x, y, w2, h, text, "#161b22", "#e3b341")
-        centers2.append((x + w2 / 2, y + h / 2, x, x + w2))
-        x += w2 + gap
-    for i in range(len(lane2) - 1):
-        arrow(
-            ax,
-            (centers2[i][3] + 0.02, y + h / 2),
-            (centers2[i + 1][2] - 0.02, y + h / 2),
-            "#e3b341",
-        )
-
-    ax.text(
-        0.37,
-        0.85,
-        "row cap from card size plus model shape keeps backward memory inside vram",
-        fontsize=12,
-        color="#8b949e",
+        fontsize=9.5,
+        color=style.SERIES["reference_grouped"],
     )
     ax.text(
-        0.37,
-        0.45,
-        "validated against exact patching and the reference implementation",
-        fontsize=12,
-        color="#8b949e",
+        2400,
+        ticks[0][0] - 0.21,
+        style.LABELS["relp"],
+        ha="right",
+        va="center",
+        fontsize=9.5,
+        color=style.SERIES["relp"],
     )
-    out = OUT / "pipeline_dark.png"
-    fig.savefig(out, dpi=200, facecolor=fig.get_facecolor())
-    plt.close(fig)
-    print(f"wrote {out}")
+    if len(ticks) > 1:
+        ax.text(
+            2400,
+            ticks[1][0] + 0.55,
+            "reference ran at the card limit and slowed\n"
+            "to minutes per batch. not an algorithm ratio",
+            ha="right",
+            va="center",
+            fontsize=9,
+            color=theme.muted,
+        )
+    ax.set_xlabel("wall time in seconds, log scale, 100 examples at batch 20. single runs")
+    style.frame(
+        fig,
+        "one backward pass instead of five",
+        "relevance patching is a different estimator from eap ig, "
+        "so this compares methods, not one method sped up",
+        "source  results/relp_*_ioi_b20.json and results/reference_grouped_*_ioi_b20.json",
+        theme,
+    )
+    for path in style.save(fig, OUT, "relp_speed", theme):
+        print(f"wrote {path}")
 
 
 def main() -> None:
-    OUT.mkdir(parents=True, exist_ok=True)
-    dark = {"bg": "#0d1117", "panel": "#0d1117", "grid": "#30363d", "text": "#e6edf3"}
-    light = {"bg": "#ffffff", "panel": "#ffffff", "grid": "#d0d7de", "text": "#1f2328"}
-    render_speedup(dark, "speedup_dark.png")
-    render_speedup(light, "speedup_light.png")
-    render_correlations(dark)
-    render_pipeline(dark)
+    for theme in style.THEMES:
+        ablation(theme)
+        cells(theme)
+        memory(theme)
+        relp_layers(theme, "gpt2", "ioi")
+        relp_layers(theme, "qwen2.5", "ioi")
+        relp_speed(theme)
 
 
 if __name__ == "__main__":

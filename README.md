@@ -17,9 +17,13 @@ all cells used 100 train examples, batch size 5, and five ig steps on an rtx 506
 | gpt2 small | mcqa | 25.307 s | 21.564 s | 1.17 times | 4.74 gb |
 | qwen2.5 0.5b | mcqa | 52.924 s | 48.355 s | 1.09 times | 5.34 gb |
 
-parity on the fp32 gpt2 cells is exact to float noise, with cosine similarity 1.0 and complete overlap of the top edges. qwen runs in bf16, so parity there sits at bf16 rounding scale with cosine similarity 0.99994. peak memory rises where folding wins. on the primary cell, grouping alone on the reference bought 1.11 times. folding on top bought another 1.19 times. a relevance patching variant with one backward pass tracks exact mlp patching far better than plain attribution patching on gpt2 ioi and runs about four times faster than the grouped reference at batch size twenty. full tables plus token counts live in [docs/results.md](docs/results.md). the losing cases live there too.
+parity on the fp32 gpt2 cells is exact to float noise, with cosine similarity 1.0 and complete overlap of the top edges. qwen runs in bf16, so parity there sits at bf16 rounding scale with cosine similarity 0.99994. peak memory rises where folding wins. on the primary cell, grouping alone on the reference bought 1.11 times. folding on top bought another 1.19 times. a relevance patching variant with one backward pass gets mlp0 right on gpt2 ioi, which plain attribution patching misses. with that node removed the two methods are level. it runs about four times faster than the grouped reference at batch size twenty. that number compares two estimators, since relevance patching scores edges differently from eap ig. full tables plus token counts live in [docs/results.md](docs/results.md). the losing cases live there too.
 
-![wall time per config on the four measured cells](results/diagrams/speedup_light.png)
+![grouping and folding ablation on gpt2 ioi](results/diagrams/ablation_light.png)
+
+![reference against folded engine on every cell](results/diagrams/cells_light.png)
+
+there is also a one page systems sheet for the engine in the style of a 1969 operations handbook at [diagrams/handbook/ragpatch-2.1.pdf](diagrams/handbook/ragpatch-2.1.pdf).
 
 ## how it works
 
@@ -49,10 +53,10 @@ python scripts/run_baseline.py --model gpt2 --task ioi --method EAP-IG-inputs --
 python scripts/run_bench_cell.py --model gpt2 --task ioi --num-examples 100 --batch-size 5 --ig-steps 5
 ```
 
-the baseline script times the reference code exactly as shipped. the cell driver runs each config in a fresh process because timings inside one long process drifted with allocator state between configs. the chart rebuilds from those files.
+the baseline script times the reference code exactly as shipped. the cell driver runs each config in a fresh process because timings inside one long process drifted with allocator state between configs. the charts rebuild from those files.
 
 ```powershell
-python scripts/make_plot.py
+python diagrams/render.py
 ```
 
 ## layout
@@ -66,6 +70,7 @@ python scripts/make_plot.py
 7. `scripts/bench_folded.py` and `scripts/run_bench_cell.py` produce the cell tables. `scripts/bench_relp.py` validates relevance patching against exact patching.
 8. `scripts/upload_circuits.py` pushes valid circuit folders to huggingface.
 9. `docs/results.md` carries the measured tables. `docs/env_setup.md` covers setup on windows.
+10. `diagrams/render.py` draws every chart from the result files. `diagrams/handbook` holds the systems sheet and its render script.
 
 ## limits
 
