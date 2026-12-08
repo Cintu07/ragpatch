@@ -69,7 +69,7 @@ def main() -> None:
     p.add_argument("--task", default="ioi")
     p.add_argument("--num-examples", type=int, default=100)
     p.add_argument("--repeats", type=int, default=3)
-    p.add_argument("--out-dir", default=str(REPO_ROOT / "results" / "v3"))
+    p.add_argument("--out-dir", default=str(REPO_ROOT / "results" / "fast"))
     args = p.parse_args()
 
     out_dir = Path(args.out_dir)

@@ -135,7 +135,7 @@
     <div class="num">2.2.1</div>
     <div>
       <h2>INTRODUCTION.</h2>
-      <p>The deferred attribution engine (DAE) replaces the folded engine of subsection 2.1. It computes the same EAP-IG edge scores as the reference to 2.4 x 10<sup>-7</sup> and runs 14.3 times faster on GPT-2 IOI. The engine moves scoring out of the backward pass and runs the model without the per head copies the reference needs <span class="nowrap">(figure 2.2-1)</span>.</p>
+      <p>The deferred attribution engine (DAE) replaces the folded engine of subsection 2.1. It computes the same EAP-IG edge scores as the reference to 2.4 x 10<sup>-7</sup> and runs 11.2 times faster on GPT-2 IOI. The engine moves scoring out of the backward pass and runs the model without the per head copies the reference needs <span class="nowrap">(figure 2.2-1)</span>.</p>
     </div>
   </section>
 
@@ -275,22 +275,22 @@
       <text class="lbl-b" x="111" y="3">DETAIL B: WALL TIME, GPT-2 IOI</text>
       <polyline class="w" points="136,6 136,31 174,31"/>
       <g class="t"><line x1="136.00" y1="31" x2="136.00" y2="32.2"/><line x1="148.67" y1="31" x2="148.67" y2="32.2"/><line x1="161.33" y1="31" x2="161.33" y2="32.2"/><line x1="174.00" y1="31" x2="174.00" y2="32.2"/></g>
-      <g class="lbl-s" text-anchor="middle"><text x="136.00" y="34.4">0</text><text x="148.67" y="34.4">20</text><text x="161.33" y="34.4">40</text><text x="174.00" y="34.4">60</text></g>
+      <g class="lbl-s" text-anchor="middle"><text x="136.00" y="34.4">0</text><text x="148.67" y="34.4">10</text><text x="161.33" y="34.4">20</text><text x="174.00" y="34.4">30</text></g>
       <text class="lbl-s" x="155" y="37.6" text-anchor="middle">SECONDS, MEDIAN OF 3 RUNS, 100 PAIRS</text>
 
       <text class="lbl-s" x="134.4" y="10.7" text-anchor="end">REFERENCE</text>
-      <rect class="aud" x="136" y="8" width="33.59" height="3.8"/>
-      <text class="lbl-s" x="170.79" y="10.7">53.0</text>
+      <rect class="aud" x="136" y="8" width="36.72" height="3.8"/>
+      <text class="lbl-s" x="173.92" y="10.7">29.0</text>
 
       <text class="lbl-s" x="134.4" y="18.2" text-anchor="end">FAE, 2.1</text>
-      <rect class="grain" x="136" y="15.5" width="12.00" height="3.8"/>
-      <text class="lbl-s" x="149.20" y="18.2">19.0</text>
+      <rect class="grain" x="136" y="15.5" width="17.59" height="3.8"/>
+      <text class="lbl-s" x="154.79" y="18.2">13.9</text>
 
       <text class="lbl-s" x="134.4" y="25.7" text-anchor="end">DAE</text>
-      <rect class="vid" x="136" y="23" width="2.35" height="3.8"/>
-      <text class="lbl-s" x="139.55" y="25.7">3.72</text>
+      <rect class="vid" x="136" y="23" width="3.29" height="3.8"/>
+      <text class="lbl-s" x="140.49" y="25.7">2.60</text>
 
-      <text class="lbl-s" x="111" y="41.4">QWEN2.5 0.5B: 5.1 TO 8.0 x ON IOI AND MCQA.</text>
+      <text class="lbl-s" x="111" y="41.4">QWEN2.5 0.5B: 4.6 TO 7.9 x ON IOI AND MCQA.</text>
 
       <text class="code" x="178.6" y="43.4" text-anchor="end">DAE-602A</text>
     </svg>
@@ -311,7 +311,7 @@
           <tr><td>Score matrix, forward by backward</td><td class="v">157 x 445</td></tr>
           <tr><td>Passes, sized from free memory</td><td class="v">5</td></tr>
           <tr><td>Edge scoring, reference / DAE</td><td class="v">245 hooks / after pass</td></tr>
-          <tr><td>Wall time, reference / DAE</td><td class="v">53.0 s / 3.72 s</td></tr>
+          <tr><td>Wall time, reference / DAE</td><td class="v">29.0 s / 2.60 s</td></tr>
           <tr><td>Peak memory, reference / DAE</td><td class="v">2.3 GB / 3.9 GB</td></tr>
           <tr><td>Score parity, largest abs error</td><td class="v">2.4 x 10<sup>-7</sup></td></tr>
           <tr><td>Float64 check against reference</td><td class="v">10<sup>-9</sup> relative</td></tr>

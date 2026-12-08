@@ -1,0 +1,169 @@
+{
+  "model": "gpt2",
+  "task": "ioi",
+  "num_examples": 100,
+  "repeats": 3,
+  "device": "cuda",
+  "variants": [
+    {
+      "name": "reference",
+      "change": "eap ig as published, batch 5",
+      "wall_s": 28.784391300054267,
+      "peak_vram_bytes": 2322682880,
+      "round_walls_s": [
+        28.784391300054267,
+        28.801837800070643,
+        28.783428800059482
+      ],
+      "round_peak_vram_bytes": [
+        2322682880,
+        2322682880,
+        2322682880
+      ]
+    },
+    {
+      "name": "deferred_scoring",
+      "change": "gradients summed over ig steps, every edge scored by one matmul per pass",
+      "wall_s": 10.769433100009337,
+      "peak_vram_bytes": 6538818048,
+      "round_walls_s": [
+        10.77547309990041,
+        10.769433100009337,
+        10.747193800052628
+      ],
+      "round_peak_vram_bytes": [
+        6538818048,
+        6538818048,
+        6538818048
+      ],
+      "parity_vs_reference": {
+        "max_abs_err": 2.384185791015625e-07,
+        "mean_abs_err": 1.7945880892433763e-10,
+        "rel_l2_err": 2.420990276905165e-07,
+        "cosine_similarity": 1.0000020265579224,
+        "top1pct_abs_overlap": 1.0,
+        "n_edges_scored": 69865
+      }
+    },
+    {
+      "name": "fused_attention",
+      "change": "attention output through its fused projection, head outputs rebuilt from hook_z",
+      "wall_s": 8.559562499867752,
+      "peak_vram_bytes": 4274193408,
+      "round_walls_s": [
+        8.450564600061625,
+        8.595131800044328,
+        8.559562499867752
+      ],
+      "round_peak_vram_bytes": [
+        4274193408,
+        4274193408,
+        4274193408
+      ],
+      "parity_vs_reference": {
+        "max_abs_err": 1.1920928955078125e-07,
+        "mean_abs_err": 2.3106826174679185e-10,
+        "rel_l2_err": 2.3166450627443596e-07,
+        "cosine_similarity": 1.0000020265579224,
+        "top1pct_abs_overlap": 1.0,
+        "n_edges_scored": 69865
+      }
+    },
+    {
+      "name": "lean_qkv",
+      "change": "no per head residual copies, head input gradients rebuilt through the norm",
+      "wall_s": 9.040534500032663,
+      "peak_vram_bytes": 2840110080,
+      "round_walls_s": [
+        9.040534500032663,
+        9.03106619999744,
+        9.242220599902794
+      ],
+      "round_peak_vram_bytes": [
+        2840110080,
+        2840110080,
+        2840110080
+      ],
+      "parity_vs_reference": {
+        "max_abs_err": 2.384185791015625e-07,
+        "mean_abs_err": 2.755206340854244e-10,
+        "rel_l2_err": 2.8891500942946505e-07,
+        "cosine_similarity": 1.0000019073486328,
+        "top1pct_abs_overlap": 1.0,
+        "n_edges_scored": 69865
+      }
+    },
+    {
+      "name": "frozen_weights",
+      "change": "no weight gradients",
+      "wall_s": 8.542940799845383,
+      "peak_vram_bytes": 2000958976,
+      "round_walls_s": [
+        8.553760100156069,
+        8.492661399999633,
+        8.542940799845383
+      ],
+      "round_peak_vram_bytes": [
+        2000958976,
+        2000958976,
+        2000958976
+      ],
+      "parity_vs_reference": {
+        "max_abs_err": 2.384185791015625e-07,
+        "mean_abs_err": 2.755206340854244e-10,
+        "rel_l2_err": 2.8891500942946505e-07,
+        "cosine_similarity": 1.0000019073486328,
+        "top1pct_abs_overlap": 1.0,
+        "n_edges_scored": 69865
+      }
+    },
+    {
+      "name": "last_token_logits",
+      "change": "unembedding at the one position the metric reads",
+      "wall_s": 8.421919099986553,
+      "peak_vram_bytes": 1746257920,
+      "round_walls_s": [
+        8.387447000015527,
+        8.421919099986553,
+        8.475087000057101
+      ],
+      "round_peak_vram_bytes": [
+        1746257920,
+        1746257920,
+        1746257920
+      ],
+      "parity_vs_reference": {
+        "max_abs_err": 2.384185791015625e-07,
+        "mean_abs_err": 2.764979356584263e-10,
+        "rel_l2_err": 2.965375306922956e-07,
+        "cosine_similarity": 1.0000019073486328,
+        "top1pct_abs_overlap": 1.0,
+        "n_edges_scored": 69865
+      }
+    },
+    {
+      "name": "auto_passes",
+      "change": "passes sized from free memory after a probe pass",
+      "wall_s": 2.5294566999655217,
+      "peak_vram_bytes": 3901342720,
+      "round_walls_s": [
+        2.5294566999655217,
+        2.560287599917501,
+        2.5268524000421166
+      ],
+      "round_peak_vram_bytes": [
+        3901342720,
+        3901342720,
+        3901342720
+      ],
+      "parity_vs_reference": {
+        "max_abs_err": 2.384185791015625e-07,
+        "mean_abs_err": 3.144740301497251e-10,
+        "rel_l2_err": 3.517293006845755e-07,
+        "cosine_similarity": 1.0000019073486328,
+        "top1pct_abs_overlap": 1.0,
+        "n_edges_scored": 69865
+      }
+    }
+  ]
+}

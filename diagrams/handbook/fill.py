@@ -1,7 +1,7 @@
 """build handbook page 2.2 from the v3 result files.
 
 page-3.0.body.html holds the page with @@NAME@@ tokens where numbers
-go. this script reads results/v3, works out every number, puts the
+go. this script reads results/fast, works out every number, puts the
 body inside the stylesheet of page 2.1 so both pages share one look,
 and writes ragpatch-3.0.html. render.ps1 turns that into a pdf and a
 png. a token left unfilled stops the script, so no placeholder can
@@ -18,7 +18,7 @@ import re
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-V3 = HERE.parents[1] / "results" / "v3"
+V3 = HERE.parents[1] / "results" / "fast"
 
 
 def cell(model: str, task: str) -> dict:

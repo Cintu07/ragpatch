@@ -26,10 +26,12 @@ from matplotlib import ticker
 
 REPO_ROOT = HERE.parent
 RESULTS = REPO_ROOT / "results"
-V3 = RESULTS / "v3"
+# timings from the laptop in its performance mode. results/v3 holds the
+# same runs from a night when it throttled, see docs/results.md
+DATA = RESULTS / "fast"
 OUT = RESULTS / "diagrams"
 CARD_GB = 8.546484224  # rtx 5060 laptop total memory, bytes over 1e9
-HARDWARE = "rtx 5060 laptop, 8 gb, torch 2.11 cu128"
+HARDWARE = "rtx 5060 laptop, 8 gb, performance mode, torch 2.11 cu128"
 ENGINES = ("reference", "folded_grouped", "deferred")
 
 
@@ -46,7 +48,7 @@ def gb(n_bytes: float) -> float:
 
 def v3_cells() -> list[dict]:
     cells = []
-    for path in sorted(V3.glob("benchmark_*.json")):
+    for path in sorted(DATA.glob("benchmark_*.json")):
         extra = json.loads(path.read_text(encoding="utf-8"))["extra"]
         if all(name in extra["configs"] for name in ENGINES):
             extra["source"] = path.name
@@ -69,7 +71,7 @@ def gain(cell: dict) -> float:
 
 def speedup(theme: style.Theme) -> None:
     """primary cell. every engine on gpt2 ioi, with every repeat as a dot."""
-    cell = load(V3 / "benchmark_gpt2_ioi.json")
+    cell = load(DATA / "benchmark_gpt2_ioi.json")
     if cell is None:
         return
     configs = cell["extra"]["configs"]
@@ -141,7 +143,7 @@ def speedup(theme: style.Theme) -> None:
         f"the same edge scores, {base / best:.1f}x faster",
         "eap ig on mib ioi, gpt2 small, 100 examples, five ig steps. "
         f"largest score difference {parity['max_abs_err']:.1e}",
-        f"source  results/v3/benchmark_gpt2_ioi.json    {HARDWARE}",
+        f"source  results/{DATA.name}/benchmark_gpt2_ioi.json    {HARDWARE}",
         theme,
     )
     for path in style.save(fig, OUT, "speedup", theme):
@@ -203,7 +205,7 @@ def cells(theme: style.Theme) -> None:
         f"{min(speedups):.1f}x to {max(speedups):.1f}x faster on every model and task",
         "100 examples, five ig steps. gpt2 in fp32, qwen2.5 0.5b in bf16. "
         "parity against the reference on every row",
-        f"source  results/v3/benchmark_*.json    {HARDWARE}",
+        f"source  results/{DATA.name}/benchmark_*.json    {HARDWARE}",
         theme,
     )
     for path in style.save(fig, OUT, "cells", theme):
@@ -223,7 +225,7 @@ STEP_NAMES = {
 
 def steps(theme: style.Theme) -> None:
     """the deferred engine built up one change at a time."""
-    data = load(V3 / "ablation_gpt2_ioi.json")
+    data = load(DATA / "ablation_gpt2_ioi.json")
     if data is None:
         return
     variants = data["variants"]
@@ -273,7 +275,7 @@ def steps(theme: style.Theme) -> None:
         "where the speed comes from",
         f"{data['model']} {data['task']}, {data['num_examples']} examples. each row adds one "
         f"change to the row above. largest score difference on any row {worst:.1e}",
-        f"source  results/v3/ablation_{data['model']}_{data['task']}.json    {HARDWARE}",
+        f"source  results/{DATA.name}/ablation_{data['model']}_{data['task']}.json    {HARDWARE}",
         theme,
     )
     for path in style.save(fig, OUT, "steps", theme):
@@ -332,7 +334,7 @@ def memory(theme: style.Theme) -> None:
         f"the deferred engine fills free memory on purpose. its peak is {min(ratios):.1f}x to "
         f"{max(ratios):.1f}x the reference"
         + (", under the folded engine on every cell" if below else ""),
-        f"source  results/v3/benchmark_*.json    {HARDWARE}",
+        f"source  results/{DATA.name}/benchmark_*.json    {HARDWARE}",
         theme,
     )
     for path in style.save(fig, OUT, "memory", theme):
