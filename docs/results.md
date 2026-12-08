@@ -15,33 +15,45 @@ median, and the json keeps every round. parity comes from the saved
 score tensors of the first round.
 
 this laptop does not hold one speed. the reference on gpt2 ioi took a
-median of 16.4 s on 7 december and 53.0 s on 8 december, same code
-and same data. on 8 december nvidia-smi logged the memory clock at 405
-mhz while the gpu sat at 100 percent, with the software power cap flag
-set. single timings from different sessions are not comparable here,
-and only ratios of engines run side by side are quoted.
+median of 16.4 s on 7 december, 53.0 s on the night of 8 december
+while the laptop throttled, and 29.0 s on the morning of 8 december in
+its performance mode, same code and same data. single timings from
+different sessions are not comparable here, so only ratios of engines
+run side by side are quoted, and the main tables come from performance
+mode.
+
+the 7 december session was the fastest seen for the reference, but the
+deferred engine did not exist yet, so its ratio in that state is not
+known. the folded engine gives a hint that it would be smaller. it was
+1.32x faster than the reference on 7 december and 2.09x in performance
+mode. what made 7 december faster is not known either.
 
 ## deferred engine
 
-`src/ragpatch/deferred.py`, measured 8 december. results in
-`results/v3`.
+`src/ragpatch/deferred.py`, measured on 8 december with the laptop in
+its performance mode. during the gpt2 ioi runs nvidia-smi logged a
+median of 2797 mhz on the gpu and 75 w, with the memory clock at full
+speed. files are in `results/fast`. the same cells from the night
+before, when the gpu was throttled, are in `results/v3` and summarised
+further down.
 
 100 mib train examples per cell, five ig steps, reference batch size 5.
 medians of three repeats.
 
 | model | task | reference | folded engine | deferred engine | speedup | peak vram, reference / deferred |
 | --- | --- | --- | --- | --- | --- | --- |
-| gpt2 small | ioi | 53.03 s | 18.95 s | 3.72 s | 14.3x | 2.3 / 3.9 gb |
-| gpt2 small | mcqa | 51.61 s | 33.73 s | 5.79 s | 8.9x | 2.9 / 4.7 gb |
-| qwen2.5 0.5b | ioi | 134.82 s | 84.81 s | 16.95 s | 8.0x | 4.6 / 4.7 gb |
-| qwen2.5 0.5b | mcqa | 131.80 s | 131.50 s | 25.59 s | 5.1x | 5.2 / 5.3 gb |
+| gpt2 small | ioi | 28.99 s | 13.89 s | 2.60 s | 11.2x | 2.3 / 3.9 gb |
+| gpt2 small | mcqa | 27.85 s | 22.86 s | 4.08 s | 6.8x | 2.9 / 4.7 gb |
+| qwen2.5 0.5b | ioi | 76.03 s | 48.86 s | 9.61 s | 7.9x | 4.6 / 4.7 gb |
+| qwen2.5 0.5b | mcqa | 72.34 s | 72.21 s | 15.79 s | 4.6x | 5.2 / 5.1 gb |
 
-the rounds sit close together. no round of any engine is more than 6
-percent from its median, and the largest gap is one gpt2 ioi deferred
-round at 3.94 s against a median of 3.72 s.
+the rounds sit close together with one exception. one qwen2.5 ioi
+reference round took 63.85 s against a median of 76.03 s. against that
+round alone the speedup on that cell would be 6.6x. every other round
+of every engine is within 9 percent of its median.
 
 the gain shrinks as the number of passes grows. the automatic planner
-used 5 passes on gpt2 ioi, 7 on gpt2 mcqa, 9 on qwen2.5 ioi and 14 on
+used 5 passes on gpt2 ioi, 7 on gpt2 mcqa, 9 on qwen2.5 ioi and 15 on
 qwen2.5 mcqa. mcqa prompts average 33 tokens against 17 for ioi, and
 qwen2.5 costs about twice the memory per token of gpt2 (18.5 to 22.3
 mb against 8.7 to 9.6 mb per padded token, all five ig steps
@@ -53,8 +65,8 @@ parity against the reference comes from the first round of each engine.
 | --- | --- | --- | --- | --- |
 | gpt2 small | ioi | 2.4e-07 | 1.000002 | 1.000 |
 | gpt2 small | mcqa | 6.0e-08 | 1.000005 | 1.000 |
-| qwen2.5 0.5b | ioi | 6.0e-03 | 0.99993 | 0.978 |
-| qwen2.5 0.5b | mcqa | 6.7e-02 | 0.99852 | 0.946 |
+| qwen2.5 0.5b | ioi | 1.6e-02 | 0.99992 | 0.979 |
+| qwen2.5 0.5b | mcqa | 7.9e-02 | 0.99845 | 0.946 |
 
 gpt2 runs in fp32, and the two engines agree to float rounding. qwen2.5
 runs in bf16 in the mib setup, where two correct engines that order
@@ -76,42 +88,67 @@ bf16 costs every engine four to seven percent of the scores on qwen2.5,
 and the deferred engine lands a little closer to the fp32 sum than the
 reference does on both tasks. it keeps its gradient sums, its norm
 backward and its final contraction in fp32, which probably accounts
-for that. the deferred rows come from the current code, which takes
-the interpolation coefficients in fp32 the way the reference does.
-the benchmark rounds above ran before that change, with coefficients
-rounded to bf16, and scored 0.99921 and 0.99814 against fp32 on the
-two tasks. the change does not touch the timing. files are
+for that. these runs come from the throttled night, which changes the
+timing but not the arithmetic. the deferred rows use the current code,
+which takes the interpolation coefficients in fp32 the way the
+reference does. the earlier benchmark runs rounded them to bf16 and
+scored 0.99921 and 0.99814 against fp32. files are
 `results/v3/bf16_check_qwen2.5_*.json`.
+
+### the throttled night
+
+the same cells, engines and settings, run the night before while the
+laptop throttled. nvidia-smi caught the gpu memory clock at 405 mhz
+under full load with the software power cap flag set.
+
+| model | task | reference | folded engine | deferred engine | speedup |
+| --- | --- | --- | --- | --- | --- |
+| gpt2 small | ioi | 53.03 s | 18.95 s | 3.72 s | 14.3x |
+| gpt2 small | mcqa | 51.61 s | 33.73 s | 5.79 s | 8.9x |
+| qwen2.5 0.5b | ioi | 134.82 s | 84.81 s | 16.95 s | 8.0x |
+| qwen2.5 0.5b | mcqa | 131.80 s | 131.50 s | 25.59 s | 5.1x |
+
+every engine is slower here, and the reference most of all. on gpt2
+ioi it took 1.83 times as long as in performance mode while the
+deferred engine took 1.43 times as long, so every speedup comes out
+larger. the reference runs 140 small passes, and small passes seem to
+suffer more from a throttled card. this repo quotes the performance
+mode numbers because both engines run at their best there.
 
 ### what each change buys
 
 `scripts/ablate_deferred.py` adds one change at a time on gpt2 ioi,
-three interleaved repeats, every variant in a fresh process.
+three interleaved repeats, every variant in a fresh process, in
+performance mode.
 
 | step | what it changes | wall time | vs reference | peak vram | largest score difference |
 | --- | --- | --- | --- | --- | --- |
-| reference | eap ig as published, batch 5 | 51.04 s | 1.0x | 2.3 gb | |
-| deferred scoring | gradients summed over ig steps, every edge scored by one contraction per pass | 14.46 s | 3.5x | 6.5 gb | 2.4e-07 |
-| fused attention | attention output through its fused projection, head outputs from hook_z | 14.57 s | 3.5x | 4.3 gb | 1.2e-07 |
-| lean qkv | no per head residual copies, head input gradients through the norm | 13.84 s | 3.7x | 2.8 gb | 2.4e-07 |
-| frozen weights | no weight gradients | 14.15 s | 3.6x | 2.0 gb | 2.4e-07 |
-| last token logits | unembedding at the one position the metric reads | 13.34 s | 3.8x | 1.7 gb | 2.4e-07 |
-| auto passes | passes sized from free memory after a probe pass | 3.81 s | 13.4x | 3.9 gb | 2.4e-07 |
+| reference | eap ig as published, batch 5 | 28.78 s | 1.0x | 2.3 gb | |
+| deferred scoring | gradients summed over ig steps, every edge scored by one contraction per pass | 10.77 s | 2.7x | 6.5 gb | 2.4e-07 |
+| fused attention | attention output through its fused projection, head outputs from hook_z | 8.56 s | 3.4x | 4.3 gb | 1.2e-07 |
+| lean qkv | no per head residual copies, head input gradients through the norm | 9.04 s | 3.2x | 2.8 gb | 2.4e-07 |
+| frozen weights | no weight gradients | 8.54 s | 3.4x | 2.0 gb | 2.4e-07 |
+| last token logits | unembedding at the one position the metric reads | 8.42 s | 3.4x | 1.7 gb | 2.4e-07 |
+| auto passes | passes sized from free memory after a probe pass | 2.53 s | 11.4x | 3.9 gb | 2.4e-07 |
 
-deferred scoring takes the reference from 51.0 s to 14.5 s. that row
+deferred scoring takes the reference from 28.8 s to 10.8 s. that row
 also runs all five ig steps in one backward pass per five examples, the
 way the folded engine does, so part of the gain is folding. the folded
 engine, which folds the same way and scores inside the hooks, took
-18.95 s in the cell runs earlier that night.
+13.89 s in the cell runs that morning.
 
-the next four rows keep five examples per pass. they move the time
-from 14.5 s to 13.3 s, which is about the spread of their own rounds,
-and cut peak memory from 6.5 gb to 1.7 gb. the last row spends that
-memory. sized from free memory, the passes hold 21 to 26 examples
-after a probe of 4, five passes instead of twenty, and the time drops
-to 3.8 s. on this card the time follows the number of passes far more
-than their size, so the memory cuts matter because they buy bigger
-passes.
+the fused attention output takes it to 8.6 s. the next three changes
+keep five examples per pass and leave the time about flat, 8.4 s to
+9.0 s, while peak memory falls from 4.3 gb to 1.7 gb. the last row
+spends that memory. sized from free memory, the passes hold 21 to 26
+examples after a probe of 4, five passes instead of twenty, and the
+time drops to 2.5 s. on this card the time follows the number of
+passes far more than their size, so the memory cuts matter because
+they buy bigger passes.
+
+the same ablation on the throttled night gave 51.0 s for the reference
+and 3.8 s at the end, with the four memory changes flat in time there
+too. its file is `results/v3/ablation_gpt2_ioi.json`.
 
 ### correctness
 
@@ -145,8 +182,9 @@ each switch turned off, and `ragpatch.attribute` against
 engine before the deferred one. it folds the ig steps into the batch
 axis so one backward pass covers all five, and keeps the reference's
 scoring hooks. these numbers come from 7 december, in a session where
-the reference ran about three times faster than on 8 december, so
-compare ratios, not seconds, with the tables above. the files are
+the reference ran 1.8 times faster than in performance mode and 3.2
+times faster than on the throttled night, so compare ratios, not
+seconds, with the tables above. the files are
 `results/benchmark_*.json`.
 
 gpt2 small on mib ioi, 100 train examples, batch size 5, five ig

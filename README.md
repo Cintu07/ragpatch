@@ -1,6 +1,6 @@
 # ragpatch
 
-eap ig edge attribution for the mib circuit benchmark, 14.3 times faster than the reference on gpt2 ioi and 5.1 to 8.0 times faster on qwen2.5, with the same edge scores. on a tiny model in float64 it matches the reference loop to one part in a billion. everything here ran on one 8 gb laptop gpu.
+eap ig edge attribution for the mib circuit benchmark, 4.6 to 11.2 times faster than the reference on gpt2 and qwen2.5, with the same edge scores. on a tiny model in float64 it matches the reference loop to one part in a billion. everything here ran on one 8 gb laptop gpu.
 
 ![every engine on gpt2 ioi](results/diagrams/speedup_light.png)
 
@@ -31,24 +31,24 @@ every change keeps the math the same. the tests check each one against the refer
 5. **last token logits.** the mib metrics read one position per row, so the unembedding runs only there. on qwen2.5 the full logits tensor is 151936 wide.
 6. **passes sized from free memory.** a probe pass on the four longest prompts measures bytes per token, and the rest are packed by length to 80 percent of free memory, in passes of about equal token count.
 
-measured one at a time on gpt2 ioi, the first change takes the reference from 51.0 s to 14.5 s. that step also runs the five ig steps in one backward pass, as the older folded engine did. changes two to five barely move the time at five examples per pass, but they cut peak memory from 6.5 gb to 1.7 gb. the sixth spends that memory on passes of 21 to 26 examples, and the time drops to 3.8 s.
+measured one at a time on gpt2 ioi, the first change takes the reference from 28.8 s to 10.8 s. that step also runs the five ig steps in one backward pass, as the older folded engine did. the fused attention output takes it to 8.6 s. the next three leave the time about flat at five examples per pass but bring peak memory down to 1.7 gb. the sixth spends that memory on passes of 21 to 26 examples, and the time drops to 2.5 s.
 
 ![where the speed comes from](results/diagrams/steps_light.png)
 
 ## results
 
-100 mib train examples, five ig steps, reference batch size 5, on an rtx 5060 laptop gpu with 8 gb. every number is the median of three repeats, each engine in a fresh process, with the engines interleaved inside each repeat.
+100 mib train examples, five ig steps, reference batch size 5, on an rtx 5060 laptop gpu with 8 gb in its performance mode. during the gpt2 ioi runs the gpu held a median of 2.8 ghz at 75 w. every number is the median of three repeats, each engine in a fresh process, with the engines interleaved inside each repeat.
 
-| model | task | reference | folded engine | deferred engine | speedup | peak vram, reference / deferred |
-| --- | --- | --- | --- | --- | --- | --- |
-| gpt2 small | ioi | 53.03 s | 18.95 s | 3.72 s | 14.3x | 2.3 / 3.9 gb |
-| gpt2 small | mcqa | 51.61 s | 33.73 s | 5.79 s | 8.9x | 2.9 / 4.7 gb |
-| qwen2.5 0.5b | ioi | 134.82 s | 84.81 s | 16.95 s | 8.0x | 4.6 / 4.7 gb |
-| qwen2.5 0.5b | mcqa | 131.80 s | 131.50 s | 25.59 s | 5.1x | 5.2 / 5.3 gb |
+| model | task | reference | folded engine | deferred engine | speedup | speedup, throttled night | peak vram, reference / deferred |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| gpt2 small | ioi | 28.99 s | 13.89 s | 2.60 s | 11.2x | 14.3x | 2.3 / 3.9 gb |
+| gpt2 small | mcqa | 27.85 s | 22.86 s | 4.08 s | 6.8x | 8.9x | 2.9 / 4.7 gb |
+| qwen2.5 0.5b | ioi | 76.03 s | 48.86 s | 9.61 s | 7.9x | 8.0x | 4.6 / 4.7 gb |
+| qwen2.5 0.5b | mcqa | 72.34 s | 72.21 s | 15.79 s | 4.6x | 5.1x | 5.2 / 5.1 gb |
 
 ![reference, folded and deferred on every cell](results/diagrams/cells_light.png)
 
-timings on this laptop move with its power state. the same reference cell took a median of 16.4 s on one evening and 53.0 s on the next, with the gpu memory clock seen dropping to 405 mhz under load. ratios measured side by side hold up, and single numbers do not, so every speedup here compares engines run in the same session. tables, rounds and parity numbers for every config are in [docs/results.md](docs/results.md).
+timings on this laptop move with its power state, and the ratio moves with them. on a night it throttled, with the gpu memory clock seen at 405 mhz under load, the reference on gpt2 ioi took 53.0 s against 29.0 s here, while the deferred engine took 3.72 s against 2.60 s. the reference loses more to throttling, so every speedup was larger that night, 5.1 to 14.3x. the column above keeps those numbers next to the ones quoted here. one earlier session ran the reference faster still, 16.4 s on gpt2 ioi, before the deferred engine existed, so its ratio in that state is unknown and may be smaller. tables, rounds and parity numbers for every config are in [docs/results.md](docs/results.md).
 
 the same engine as a one page systems sheet, after a 1969 operations handbook. [diagrams/handbook](diagrams/handbook) builds the pdf.
 
